@@ -37,9 +37,16 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
   ctx.font = '800 20px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
   ctx.fillText(String(Math.round(headingDeg)).padStart(3, '0') + '°', w / 2, 86);
 
-  // Speed tape (left) and altitude tape (right).
-  drawTape(ctx, 18, h * 0.30, speedKt, 'KT', 10, plane.stalled ? '#ff6b5e' : '#fff');
-  drawTape(ctx, w - 118, h * 0.30, altFt, 'FT AGL', 100, '#fff');
+  // Speed tape (left) and altitude tape (right). In the cockpit the tapes
+  // get a roomier panel inset from the pillars, with every value drawn
+  // whole inside the frame.
+  if (cockpit) {
+    drawTape(ctx, 26, h * 0.285, speedKt, 'KT', 10, plane.stalled ? '#ff6b5e' : '#fff', true);
+    drawTape(ctx, w - 138, h * 0.285, altFt, 'FT AGL', 100, '#fff', true);
+  } else {
+    drawTape(ctx, 18, h * 0.30, speedKt, 'KT', 10, plane.stalled ? '#ff6b5e' : '#fff');
+    drawTape(ctx, w - 118, h * 0.30, altFt, 'FT AGL', 100, '#fff');
+  }
   if (plane.stalled) {
     ctx.font = '900 30px system-ui, sans-serif'; ctx.fillStyle = '#ff5147'; ctx.textAlign = 'center';
     if (Math.sin(t * 9) > -0.3) ctx.fillText('⚠ STALL', w / 2, h * 0.24);
@@ -91,9 +98,16 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
     if (big) { ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3; ctx.stroke(); }
     ctx.fillStyle = '#ffd94d'; ctx.fillText(banner.text, w / 2, by2 + bh2 / 2 + 2);
     if (banner.sub) {
-      ctx.font = '700 ' + (big ? 24 : 19) + 'px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+      ctx.font = '700 ' + (big ? 24 : 19) + 'px system-ui, sans-serif';
+      if (big) {
+        // Dark pill behind the WHAT HAPPENED line so it reads over any sky.
+        var subW = ctx.measureText(banner.sub).width + 44;
+        ctx.fillStyle = 'rgba(8,14,22,0.62)';
+        ctx.beginPath(); ctx.roundRect(w / 2 - subW / 2, by2 + bh2 + 8, subW, 44, 12); ctx.fill();
+      }
+      ctx.fillStyle = '#fff';
       ctx.shadowColor = 'rgba(6,20,32,0.65)'; ctx.shadowBlur = 6;
-      ctx.fillText(banner.sub, w / 2, by2 + bh2 + (big ? 30 : 22));
+      ctx.fillText(banner.sub, w / 2, by2 + bh2 + (big ? 31 : 22));
       ctx.shadowBlur = 0;
     }
   }
@@ -103,7 +117,40 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
   ctx.fillText('EMBERLINE · Ashen Coast', w - 18, h - 20);
 };
 
-function drawTape(ctx, x, y, value, unit, step, colour) {
+function drawTape(ctx, x, y, value, unit, step, colour, roomy) {
+  if (roomy) {
+    // Cockpit tape: taller panel, values spaced so each one sits whole
+    // inside the window — nothing is sliced by the clip edge, the unit
+    // label never collides with the top value, and tick marks flank the
+    // numbers. Values that would cross the window edge are not drawn.
+    var pw = 112, ph = 208, cx = x + pw / 2, winTop = y + 38, winBot = y + 146;
+    var midY = (winTop + winBot) / 2;
+    hudPanel(ctx, x, y, pw, ph);
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
+    ctx.fillText(unit, cx, y + 21);
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 4, winTop, pw - 8, winBot - winTop); ctx.clip();
+    ctx.font = '700 19px system-ui, sans-serif';
+    var rbase = Math.round(value / step) * step;
+    for (var ri = -3; ri <= 3; ri++) {
+      var rv = rbase + ri * step;
+      var ryy = midY - (rv - value) / step * 33;
+      if (ryy < winTop + 13 || ryy > winBot - 13) continue;
+      ctx.strokeStyle = 'rgba(180,215,240,0.55)'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, ryy); ctx.lineTo(x + 24, ryy);
+      ctx.moveTo(x + pw - 24, ryy); ctx.lineTo(x + pw - 12, ryy);
+      ctx.stroke();
+      ctx.fillStyle = rv === rbase ? '#ffd94d' : 'rgba(226,240,250,0.92)';
+      ctx.fillText(String(rv), cx, ryy);
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(x + 10, midY - 18, pw - 20, 36);
+    ctx.font = '900 28px system-ui, sans-serif'; ctx.fillStyle = colour;
+    ctx.fillText(String(value), cx, y + ph - 24);
+    return;
+  }
   hudPanel(ctx, x, y, 100, 190);
   ctx.textAlign = 'center';
   ctx.font = '600 15px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
