@@ -76,19 +76,24 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
   }
 
   drawMinimap(ctx, cam, plane, mission, profile);
-  drawObjectiveMarker(ctx, cam, plane, mission, t, cockpit);
+  if (!mission.done) drawObjectiveMarker(ctx, cam, plane, mission, t, cockpit);
 
   if (banner && banner.until > t) {
-    // Slim banner strip: the scene, not the title, owns the cover.
-    ctx.font = '900 30px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(8,14,22,0.52)';
-    var bw2 = ctx.measureText(banner.text).width + 48;
-    ctx.beginPath(); ctx.roundRect(w / 2 - bw2 / 2, h * 0.132, bw2, 46, 12); ctx.fill();
-    ctx.fillStyle = '#ffd94d'; ctx.fillText(banner.text, w / 2, h * 0.132 + 24);
+    // Slim banner strip: the scene, not the title, owns the cover. The one
+    // exception is the touchdown grade pop (banner.big): the grade is the
+    // payoff of every sortie, so it lands big before the debrief card.
+    var big = !!banner.big;
+    ctx.font = '900 ' + (big ? 54 : 30) + 'px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = big ? 'rgba(8,14,22,0.72)' : 'rgba(8,14,22,0.52)';
+    var bw2 = ctx.measureText(banner.text).width + (big ? 72 : 48);
+    var by2 = h * (big ? 0.178 : 0.132), bh2 = big ? 82 : 46;
+    ctx.beginPath(); ctx.roundRect(w / 2 - bw2 / 2, by2, bw2, bh2, 14); ctx.fill();
+    if (big) { ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.fillStyle = '#ffd94d'; ctx.fillText(banner.text, w / 2, by2 + bh2 / 2 + 2);
     if (banner.sub) {
-      ctx.font = '700 19px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+      ctx.font = '700 ' + (big ? 24 : 19) + 'px system-ui, sans-serif'; ctx.fillStyle = '#fff';
       ctx.shadowColor = 'rgba(6,20,32,0.65)'; ctx.shadowBlur = 6;
-      ctx.fillText(banner.sub, w / 2, h * 0.132 + 68);
+      ctx.fillText(banner.sub, w / 2, by2 + bh2 + (big ? 30 : 22));
       ctx.shadowBlur = 0;
     }
   }

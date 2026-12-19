@@ -19,11 +19,12 @@ window.EL = window.EL || {};
   var mapNodes = [], hangarCards = [];
   var plane = null, mission = null, profile = EL.refitProfile(save.owned);
   var cockpit = false, banner = null, debrief = null, debriefNext = null;
+  var debriefAt = 0;   // clock time the WHAT HAPPENED card replaces the grade pop
   var stageTime = 0, sortieHullStart = 100, spray = [];
   var clock = 0, lastTs = 0;
 
-  function showBanner(text, sub, seconds) {
-    banner = { text: text, sub: sub || '', until: clock + (seconds || 3.4) };
+  function showBanner(text, sub, seconds, big) {
+    banner = { text: text, sub: sub || '', until: clock + (seconds || 3.4), big: !!big };
   }
   function fmtTime(sec) {
     var m = Math.floor(sec / 60), s = Math.floor(sec % 60);
@@ -123,7 +124,15 @@ window.EL = window.EL || {};
       note: sortie.n < 10 ? 'Enter — campaign map (sortie ' + (sortie.n + 1) + ' unlocked)' : 'Enter — the whole Ashen Coast is yours, pilot!',
     };
     debriefNext = function () { screen = 'map'; selectedSortie = Math.min(10, sortie.n + 1); };
-    screen = 'debrief';
+    // Touchdown grade pop first: the big banner reads over the rollout,
+    // then the WHAT HAPPENED debrief card takes over (see frame()).
+    mission.done = true;
+    var verdict = { S: 'PERFECT LANDING', A: 'SMOOTH LANDING', B: 'FIRM ARRIVAL', C: 'ROUGH ARRIVAL' }[grade];
+    showBanner('★ GRADE ' + grade + ' · ' + verdict,
+      'WHAT HAPPENED — sink ' + landing.sink.toFixed(1) + ' m/s · centreline ' +
+      landing.centre.toFixed(1) + ' m · +' + earned.toLocaleString('en-US') + ' credits', 3.2, true);
+    debriefAt = clock + 3.2;
+    screen = 'fly';
   }
 
   function failSortie(reason) {
@@ -176,7 +185,9 @@ window.EL = window.EL || {};
     handleEvents(events);
     if (mission.sortie.type === 'scoop' && inp.down(' ') && plane.y < 26) spawnSpray();
     spray = spray.filter(function (p) { p.y += p.vy * dt; p.life -= dt; return p.life > 0; });
-    if (contact && contact.crashed) {
+    if (mission.done) {
+      // Grade pop is showing over the rollout; the debrief card is next.
+    } else if (contact && contact.crashed) {
       EL.audio.thud();
       showBanner('HARD IMPACT', 'Hull ' + Math.round(plane.hull) + '% — climb away!', 2.4);
       if (plane.hull <= 0) failSortie('The hull gave out');
@@ -315,15 +326,22 @@ window.EL = window.EL || {};
       screen = 'fly';
       showBanner('SORTIE 1 · FIRST RINGS', 'Thread the glowing rings over the Ashen Coast', 999);
     } else if (name === 'cockpit') {
+      // Touchdown moment on the home strip: short final just over the
+      // threshold, runway lights filling the frame, the big grade pop and
+      // its WHAT HAPPENED line over the cockpit gauges — the exact banner
+      // finishSortie shows before the debrief card (sink 1.4, centreline
+      // 0.6 and 62 kt grade S; 700 cr x 1.6 + accuracy = 1,228 cr).
       mission = EL.buildMission(EL.SORTIES[6]);
-      mission.stage = 2; mission.ringIdx = 5; mission.progress = 5;
+      mission.stage = 2; mission.ringIdx = 5; mission.progress = 5; mission.done = true;
       plane = EL.newPlane(profile);
-      plane.x = 6; plane.y = 138; plane.z = 1280; plane.heading = 0.012;
-      plane.pitch = -0.055; plane.roll = 0.03; plane.speed = 35; plane.throttle = 0.46;
-      plane.gear = true; plane.flap = 1; plane.fuel = 64; plane.hull = 88;
-      plane.vspeed = -2.4;
+      plane.x = 0.6; plane.y = 35; plane.z = 505; plane.heading = 0.006;
+      plane.pitch = -0.06; plane.roll = 0.012; plane.speed = 32; plane.throttle = 0.34;
+      plane.gear = true; plane.flap = 2; plane.fuel = 64; plane.hull = 97;
+      plane.vspeed = -1.4;
+      save.credits = 4478;
       cockpit = true; screen = 'fly';
-      showBanner('SORTIE 7 · VESPER NIGHT MAIL', 'Stage 2 — night landing on the runway lights', 999);
+      showBanner('★ GRADE S · PERFECT LANDING',
+        'WHAT HAPPENED — sink 1.4 m/s · centreline 0.6 m · +1,228 credits', 999, true);
     } else if (name === 'map') {
       selectedSortie = 6; screen = 'map';
     } else if (name === 'hangar') {
@@ -339,6 +357,7 @@ window.EL = window.EL || {};
     var taps = EL.input.drainTaps();
     if (!shot) handleTaps(taps);
     if (screen === 'fly' && !shot) stepFlight(dt);
+    if (debriefAt && clock >= debriefAt && screen === 'fly') { debriefAt = 0; screen = 'debrief'; }
     if (screen !== 'fly') EL.audio.update(0, 0, false);
 
     ctx.textBaseline = 'middle';

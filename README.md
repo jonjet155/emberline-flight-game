@@ -24,9 +24,12 @@ centreline decide your S/A/B/C grade).
   resistance, HUD extras (sink tape, bearing needle, radar minimap) and
   scoop rate.
 - **20 feats** with live progress, a campaign map of the whole archipelago
-  (locked / cleared / best grade per node), a debrief after every stage
-  (time, fuel, hull, accuracy, credits, grade), and progress saved in
-  `localStorage`.
+  (locked / cleared / best grade per node), a big touchdown grade pop
+  (★ GRADE S · PERFECT LANDING) and a WHAT HAPPENED debrief after every
+  stage (touchdown speed, sink rate, centreline, time, fuel, hull,
+  accuracy, credits, grade), and progress saved in `localStorage`. The
+  campaign ends with the mountain itself: sortie 10 races the escape
+  rings out of the ash before Mount Ashen blows.
 - **Flight model**: throttle, pitch/roll with banked turns, stall with nose
   drop, wind and gusts, fuel burn, gear and flap drag, hull damage from hard
   arrivals, chase and cockpit cameras (C), pause, restart, synthesized

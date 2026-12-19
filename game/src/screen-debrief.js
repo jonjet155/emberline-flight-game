@@ -6,7 +6,7 @@ window.EL = window.EL || {};
 // result: {title, grade, lines:[[label, value]...], credits, note}
 EL.drawDebrief = function (ctx, w, h, result) {
   ctx.fillStyle = 'rgba(6,12,20,0.45)'; ctx.fillRect(0, 0, w, h);
-  var cardW = 560, cardH = 150 + result.lines.length * 40 + 110;
+  var cardW = 560, cardH = 184 + result.lines.length * 40 + 110;
   var x = w / 2 - cardW / 2, y = h / 2 - cardH / 2;
   ctx.fillStyle = 'rgba(14,24,36,0.94)';
   ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 18); ctx.fill();
@@ -15,11 +15,14 @@ EL.drawDebrief = function (ctx, w, h, result) {
   ctx.font = '900 36px system-ui, sans-serif'; ctx.fillStyle = '#fff';
   ctx.fillText(result.title, w / 2, y + 48);
   if (result.grade) {
-    ctx.font = '900 74px system-ui, sans-serif';
+    ctx.font = '900 62px system-ui, sans-serif';
     ctx.fillStyle = result.grade === 'S' ? '#ffd94d' : result.grade === 'A' ? '#7dd87d' : '#b9d4e6';
-    ctx.fillText('★ ' + result.grade, w / 2, y + 118);
+    ctx.fillText('★ GRADE ' + result.grade, w / 2, y + 116);
   }
-  var ly = y + (result.grade ? 172 : 104);
+  // The report heading: every debrief reads as what happened, then the numbers.
+  ctx.font = '900 22px system-ui, sans-serif'; ctx.fillStyle = '#ffb347';
+  ctx.fillText('WHAT HAPPENED', w / 2, y + (result.grade ? 168 : 100));
+  var ly = y + (result.grade ? 206 : 138);
   result.lines.forEach(function (line) {
     ctx.font = '600 21px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#b9d4e6';
     ctx.fillText(line[0], x + 56, ly);
