@@ -1,5 +1,6 @@
-// Arcade-but-honest flight model: throttle, pitch/roll/yaw, stall, wind and
-// gusts, fuel burn, gear/flap drag, and damage from hard arrivals.
+// Arcade-but-honest flight model: throttle, pitch/roll/yaw, stall and
+// gear/flap drag. Wind comes from storm-fronts.js, fuel burn from
+// fuel-planner.js, and every arrival is ruled on by crash-investigator.js.
 'use strict';
 window.EL = window.EL || {};
 
@@ -34,14 +35,11 @@ EL.stepPlane = function (p, profile, input, env, dt) {
   var drag = 0.0038 * p.speed * p.speed + (p.gear ? 2.6 : 0) + p.flap * 3.4;
   var accel = thrust - drag - Math.sin(p.pitch) * 9.81;
   p.speed = EL.clamp(p.speed + accel * dt, 0, 118);
-  if (p.fuel <= 0) { p.throttle = 0; }
+  if (EL.tankDry(p)) { p.throttle = 0; }
 
-  // Wind: steady flow plus a slow gust wave, stronger in storm sorties.
-  p.gust = Math.sin(env.time * 0.7 + p.x * 0.001) * env.wind * 0.45
-         + Math.sin(env.time * 2.3) * env.wind * 0.18;
-  var windNow = env.wind + p.gust;
-  p.windX = Math.sin(env.windDir) * windNow;
-  p.windZ = -Math.cos(env.windDir) * windNow;
+  // Wind and gusts from the storm front the sortie is flown in.
+  var wind = EL.windAt(env, p.x);
+  p.gust = wind.gust; p.windX = wind.windX; p.windZ = wind.windZ;
 
   var fwd = EL.forwardVec(p.heading);
   var climb = Math.sin(p.pitch) * p.speed;
@@ -51,29 +49,28 @@ EL.stepPlane = function (p, profile, input, env, dt) {
   p.z += (fwd.z * p.speed * Math.cos(p.pitch) + p.windZ) * dt;
   p.y += climb * dt;
 
-  // Fuel burn scales with throttle; an empty tank means a glide home.
-  p.fuel = Math.max(0, p.fuel - dt * (0.16 + p.throttle * 0.85));
+  EL.burnFuel(p, dt);
 
-  // Ground contact: gentle + gear + runway = landing; anything else hurts.
+  // Ground contact: the crash investigator rules on the arrival.
   var ground = Math.max(EL.groundHeight(p.x, p.z), 0);
   var floorY = ground + 2.2;
   p.onGround = false;
   if (p.y <= floorY) {
     var sink = -p.vspeed;
-    var overStrip = EL.onRunway(p.x, p.z) && ground > 4;
-    if (p.gear && overStrip && sink < 5.2 && p.speed * EL.KT < 105) {
+    var outcome = EL.arrivalOutcome(p, ground, sink);
+    if (outcome === 'landed') {
       p.y = floorY; p.onGround = true; p.pitch = EL.lerp(p.pitch, 0, dt * 6);
       p.speed = Math.max(0, p.speed - dt * (4 + p.throttle * -6));
       if (p.throttle > 0.55) p.speed += dt * 9; // touch-and-go power
       p.vspeed = 0;
       return { landed: true, sink: sink, centre: Math.abs(p.x - EL.RUNWAY.x) };
     }
-    if (ground <= 0.5 && p.speed < 30 && sink < 3) {
+    if (outcome === 'ditched') {
       // A slow ditching on the sea: survivable, sortie over.
       p.y = floorY; p.onGround = true; p.speed = Math.max(0, p.speed - dt * 12);
       return { ditched: true, sink: sink };
     }
-    var hit = (sink * 4.2 + Math.max(0, p.speed * EL.KT - 70) * 0.35 + (p.gear ? 0 : 14)) * profile.resist;
+    var hit = EL.crashDamage(sink, p.speed * EL.KT, p.gear, profile.resist);
     p.hull = Math.max(0, p.hull - hit);
     p.y = floorY + 6; p.pitch = Math.abs(p.pitch) * 0.4 + 0.12;
     p.speed *= 0.72;

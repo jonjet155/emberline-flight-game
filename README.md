@@ -79,11 +79,14 @@ vendored `vendor/makefun-game.ts`.
 ## Layout
 
 One job per file under `game/src/`: `campaign-data.js` (10 sorties, 20
-stages), `refits.js` (18), `feats.js` (20), `save-game.js`,
-`synth-audio.js`, `input-controls.js`, `flight-physics.js`,
-`terrain-world.js` (heightfield + projector), `mission-logic.js`,
-`render-sky.js`, `render-terrain.js`, `render-aircraft.js`, `render-hud.js`,
-`screen-campaign-map.js`, `screen-hangar.js`, `screen-debrief.js`,
+stages), `landing-grader.js` (S/A/B/C touchdown grade), `refits.js` (18),
+`feats.js` (20), `save-game.js`, `synth-audio.js`, `input-controls.js`,
+`terrain-world.js` (heightfield), `chase-camera.js` (projector + chase /
+cockpit placement), `storm-fronts.js` (wind and gusts), `fuel-planner.js`
+(tank capacity and burn), `crash-investigator.js` (arrival ruling and
+damage), `flight-physics.js`, `mission-logic.js`, `render-sky.js`,
+`render-terrain.js`, `render-aircraft.js`, `render-hud.js`,
+`screen-campaign-map.js`, `screen-hangar.js`, `what-happened-debrief.js`,
 `game-main.js`.
 
 MIT licensed. An original game: names, coast, art and sounds are its own.

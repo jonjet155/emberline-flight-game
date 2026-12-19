@@ -1,5 +1,6 @@
-// Debrief card after each stage, plus the pause / help overlay. Both float
-// over the frozen flight scene so the world stays visible behind the text.
+// WHAT HAPPENED debrief card after each stage, plus the pause / help
+// overlay. Both float over the frozen flight scene so the world stays
+// visible behind the text.
 'use strict';
 window.EL = window.EL || {};
 

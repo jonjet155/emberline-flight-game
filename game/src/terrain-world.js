@@ -1,5 +1,6 @@
-// The Ashen Coast heightfield and the software-3D projector shared by every
-// renderer. World units are metres: x east, y up, z south, sea level y=0.
+// The Ashen Coast heightfield shared by every renderer (the projector
+// lives in chase-camera.js). World units are metres: x east, y up,
+// z south, sea level y=0.
 'use strict';
 window.EL = window.EL || {};
 
@@ -56,33 +57,6 @@ EL.groundHeight = function (x, z) {
 EL.RUNWAY = { x: 0, y: 26, zNear: 420, zFar: -420, halfWidth: 26 };
 EL.onRunway = function (x, z) {
   return Math.abs(x - EL.RUNWAY.x) < EL.RUNWAY.halfWidth + 14 && z < EL.RUNWAY.zNear + 60 && z > EL.RUNWAY.zFar - 60;
-};
-
-// Camera: position + heading/pitch/roll. project() returns screen coords
-// plus depth, or null when the point is behind the near plane.
-EL.makeCamera = function (w, h) {
-  return {
-    x: 0, y: 300, z: 900, heading: 0, pitch: 0, roll: 0, w: w, h: h,
-    focal: h * 1.05,
-    project: function (px, py, pz) {
-      var dx = px - this.x, dy = py - this.y, dz = pz - this.z;
-      var sh = Math.sin(-this.heading), ch = Math.cos(-this.heading);
-      // Rotate into camera space: forward is -z after the heading rotation.
-      var cx = dx * ch - dz * sh;
-      var cz = dx * sh + dz * ch;
-      var sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
-      var cy = dy * cp - cz * sp;
-      var fwd = -(dy * sp + cz * cp);
-      if (fwd < 6) return null;
-      var sr = Math.sin(this.roll), cr = Math.cos(this.roll);
-      var rx = cx * cr - cy * sr, ry = cx * sr + cy * cr;
-      return {
-        x: this.w / 2 + (rx / fwd) * this.focal,
-        y: this.h / 2 - (ry / fwd) * this.focal,
-        depth: fwd, scale: this.focal / fwd,
-      };
-    },
-  };
 };
 
 // Forward unit vector for a heading (0 = north = -z, clockwise from above).

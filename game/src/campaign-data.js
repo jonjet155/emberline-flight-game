@@ -60,13 +60,3 @@ EL.SORTIES.forEach(function (s) {
   EL.STAGES.push({ sortie: s.n, stage: 1, name: s.name + ' — ' + s.goal });
   EL.STAGES.push({ sortie: s.n, stage: 2, name: s.name + ' — Return & graded landing' });
 });
-
-EL.gradeRank = function (g) { return { S: 4, A: 3, B: 2, C: 1 }[g] || 0; };
-EL.landingGrade = function (sink, speedKt, centreM) {
-  // sink is positive when descending, in m/s.
-  var score = 100 - Math.max(0, sink - 1.2) * 16 - Math.max(0, speedKt - 62) * 0.9 - centreM * 1.6;
-  if (score >= 88) return 'S';
-  if (score >= 72) return 'A';
-  if (score >= 52) return 'B';
-  return 'C';
-};

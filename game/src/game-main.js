@@ -127,7 +127,7 @@ window.EL = window.EL || {};
     // Touchdown grade pop first: the big banner reads over the rollout,
     // then the WHAT HAPPENED debrief card takes over (see frame()).
     mission.done = true;
-    var verdict = { S: 'PERFECT LANDING', A: 'SMOOTH LANDING', B: 'FIRM ARRIVAL', C: 'ROUGH ARRIVAL' }[grade];
+    var verdict = EL.landingVerdict(grade);
     showBanner('★ GRADE ' + grade + ' · ' + verdict,
       'WHAT HAPPENED — sink ' + landing.sink.toFixed(1) + ' m/s · centreline ' +
       landing.centre.toFixed(1) + ' m · +' + earned.toLocaleString('en-US') + ' credits', 3.2, true);
@@ -190,16 +190,16 @@ window.EL = window.EL || {};
     } else if (contact && contact.crashed) {
       EL.audio.thud();
       showBanner('HARD IMPACT', 'Hull ' + Math.round(plane.hull) + '% — climb away!', 2.4);
-      if (plane.hull <= 0) failSortie('The hull gave out');
+      if (plane.hull <= 0) failSortie(EL.LOSS_REASONS.hull);
     } else if (contact && contact.ditched) {
-      failSortie('Ditched in the sea');
+      failSortie(EL.LOSS_REASONS.ditched);
     } else if (contact && contact.landed && mission.stage === 2 && plane.speed * EL.KT < 102) {
       finishSortie(contact);
     } else if (contact && contact.landed && mission.stage === 1) {
       showBanner('TOUCHDOWN', 'Stage 1 objective still open — throttle up and go', 2.4);
     }
-    if (plane.fuel <= 0 && plane.y < Math.max(EL.groundHeight(plane.x, plane.z), 0) + 8 && !plane.onGround) {
-      failSortie('Out of fuel');
+    if (EL.tankDry(plane) && plane.y < Math.max(EL.groundHeight(plane.x, plane.z), 0) + 8 && !plane.onGround) {
+      failSortie(EL.LOSS_REASONS.fuel);
     }
     EL.audio.update(plane.throttle, plane.speed * EL.KT, true);
   }
@@ -258,28 +258,10 @@ window.EL = window.EL || {};
     EL.audio.chime([784, 1046], 0.09);
   }
 
-  function makeFlightCamera() {
-    var cam = EL.makeCamera(W, H);
-    var fwd = EL.forwardVec(plane.heading);
-    if (cockpit) {
-      cam.x = plane.x + fwd.x * 3; cam.y = plane.y + 2.4; cam.z = plane.z + fwd.z * 3;
-      cam.heading = plane.heading; cam.pitch = plane.pitch * 0.9; cam.roll = plane.roll * 0.85;
-    } else {
-      // Low three-quarter chase: behind, below and off the left shoulder so
-      // the horizon, sea and the next ring stay in frame past the aircraft.
-      var right = { x: Math.cos(plane.heading), z: Math.sin(plane.heading) };
-      cam.x = plane.x - fwd.x * 54 - right.x * 16;
-      cam.y = plane.y + 4.2;
-      cam.z = plane.z - fwd.z * 54 - right.z * 16;
-      cam.heading = plane.heading - 0.03; cam.pitch = plane.pitch * 0.55 - 0.035; cam.roll = plane.roll * 0.34;
-    }
-    return cam;
-  }
-
   function drawFlight() {
     var sortie = mission.sortie;
     var palette = EL.PALETTES[sortie.time] || EL.PALETTES.day;
-    var cam = makeFlightCamera();
+    var cam = EL.flightCamera(plane, cockpit, W, H);
     EL.drawSky(ctx, cam, palette, sortie.time, clock);
     EL.drawTerrain(ctx, cam, palette, clock);
     EL.drawMissionObjects(ctx, cam, mission, clock);
