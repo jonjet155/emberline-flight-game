@@ -76,17 +76,20 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
   }
 
   drawMinimap(ctx, cam, plane, mission, profile);
-  drawObjectiveMarker(ctx, cam, plane, mission, t);
+  drawObjectiveMarker(ctx, cam, plane, mission, t, cockpit);
 
   if (banner && banner.until > t) {
-    ctx.font = '900 40px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(8,14,22,0.55)';
-    var bw2 = ctx.measureText(banner.text).width + 64;
-    ctx.beginPath(); ctx.roundRect(w / 2 - bw2 / 2, h * 0.145, bw2, 62, 14); ctx.fill();
-    ctx.fillStyle = '#ffd94d'; ctx.fillText(banner.text, w / 2, h * 0.145 + 32);
+    // Slim banner strip: the scene, not the title, owns the cover.
+    ctx.font = '900 30px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(8,14,22,0.52)';
+    var bw2 = ctx.measureText(banner.text).width + 48;
+    ctx.beginPath(); ctx.roundRect(w / 2 - bw2 / 2, h * 0.132, bw2, 46, 12); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; ctx.fillText(banner.text, w / 2, h * 0.132 + 24);
     if (banner.sub) {
-      ctx.font = '700 22px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-      ctx.fillText(banner.sub, w / 2, h * 0.145 + 88);
+      ctx.font = '700 19px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+      ctx.shadowColor = 'rgba(6,20,32,0.65)'; ctx.shadowBlur = 6;
+      ctx.fillText(banner.sub, w / 2, h * 0.132 + 68);
+      ctx.shadowBlur = 0;
     }
   }
   // Slim title in the corner (never a big cover badge).
@@ -100,7 +103,7 @@ function drawTape(ctx, x, y, value, unit, step, colour) {
   ctx.textAlign = 'center';
   ctx.font = '600 15px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
   ctx.fillText(unit, x + 50, y + 20);
-  ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 30, 94, 118); ctx.clip();
+  ctx.save(); ctx.beginPath(); ctx.rect(x + 3, y + 30, 94, 104); ctx.clip();
   ctx.font = '700 18px system-ui, sans-serif';
   var base = Math.round(value / step) * step;
   for (var i = -3; i <= 3; i++) {
@@ -161,7 +164,7 @@ function drawMinimap(ctx, cam, plane, mission, profile) {
   ctx.fillText('ASHEN COAST', x + size / 2, y + size + 2);
 }
 
-function drawObjectiveMarker(ctx, cam, plane, mission, t) {
+function drawObjectiveMarker(ctx, cam, plane, mission, t, cockpit) {
   var target = EL.missionTarget(mission, plane);
   var dist = Math.round(Math.sqrt(Math.pow(plane.x - target.x, 2) + Math.pow(plane.y - target.y, 2) + Math.pow(plane.z - target.z, 2)));
   var p = cam.project(target.x, target.y, target.z);
@@ -184,6 +187,9 @@ function drawObjectiveMarker(ctx, cam, plane, mission, t) {
   ctx.fillStyle = 'rgba(8,14,22,0.6)';
   var label = target.label + ' · ' + (dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : dist + ' m');
   var lw = ctx.measureText(label).width + 28;
-  ctx.beginPath(); ctx.roundRect(mx - lw / 2, my + 20, lw, 34, 9); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillText(label, mx, my + 38);
+  // Label hangs below the marker so it never covers the ring it names
+  // (closer in cockpit view, where the dash owns the lower frame).
+  var labelDy = cockpit ? 22 : 54;
+  ctx.beginPath(); ctx.roundRect(mx - lw / 2, my + labelDy, lw, 34, 9); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, mx, my + labelDy + 18);
 }

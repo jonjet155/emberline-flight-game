@@ -254,8 +254,13 @@ window.EL = window.EL || {};
       cam.x = plane.x + fwd.x * 3; cam.y = plane.y + 2.4; cam.z = plane.z + fwd.z * 3;
       cam.heading = plane.heading; cam.pitch = plane.pitch * 0.9; cam.roll = plane.roll * 0.85;
     } else {
-      cam.x = plane.x - fwd.x * 34; cam.y = plane.y + 10.5; cam.z = plane.z - fwd.z * 34;
-      cam.heading = plane.heading; cam.pitch = plane.pitch * 0.55 - 0.055; cam.roll = plane.roll * 0.38;
+      // Low three-quarter chase: behind, below and off the left shoulder so
+      // the horizon, sea and the next ring stay in frame past the aircraft.
+      var right = { x: Math.cos(plane.heading), z: Math.sin(plane.heading) };
+      cam.x = plane.x - fwd.x * 54 - right.x * 16;
+      cam.y = plane.y + 4.2;
+      cam.z = plane.z - fwd.z * 54 - right.z * 16;
+      cam.heading = plane.heading - 0.03; cam.pitch = plane.pitch * 0.55 - 0.035; cam.roll = plane.roll * 0.34;
     }
     return cam;
   }
@@ -280,7 +285,7 @@ window.EL = window.EL || {};
       ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.5, 700 / q.depth), 0, 7); ctx.fill();
     });
     if (cockpit) EL.drawCockpit(ctx, W, H, plane, profile, clock);
-    else EL.drawChasePlane(ctx, W / 2, H * 0.635, Math.min(W, H) * 0.335, plane, clock);
+    else EL.drawChasePlane(ctx, W * 0.405, H * 0.665, Math.min(W, H) * 0.215, plane, clock);
     EL.drawHud(ctx, cam, plane, profile, mission, save, banner, clock, cockpit);
   }
 
@@ -300,10 +305,12 @@ window.EL = window.EL || {};
       mission = EL.buildMission(EL.SORTIES[0]);
       plane = EL.newPlane(profile);
       plane.x = -1150; plane.y = 262; plane.z = -520; plane.heading = 2.05;
-      plane.roll = 0.22; plane.pitch = 0.04; plane.speed = 56; plane.throttle = 0.72;
+      plane.roll = 0.52; plane.pitch = 0.06; plane.speed = 56; plane.throttle = 0.72;
       plane.fuel = 118; plane.hull = 96;
-      mission.rings[0] = { x: -813, y: 288, z: -346, heading: 2.05, r: 40 };
-      mission.rings[1] = { x: -60, y: 245, z: 60, heading: 2.05, r: 38 };
+      // Ring 1 sits ahead, right and above the banked aircraft so the whole
+      // glowing gate reads clear of the airframe; ring 2 gives depth beyond.
+      mission.rings[0] = { x: -801, y: 314, z: -260, heading: 2.05, r: 48 };
+      mission.rings[1] = { x: -339, y: 282, z: 195, heading: 2.05, r: 44 };
       save.credits = 2450;
       screen = 'fly';
       showBanner('SORTIE 1 · FIRST RINGS', 'Thread the glowing rings over the Ashen Coast', 999);

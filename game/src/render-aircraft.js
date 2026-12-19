@@ -8,8 +8,11 @@ EL.drawChasePlane = function (ctx, cx, cy, size, plane, t) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(plane.roll * 0.92);
+  ctx.scale(1, 0.88); // foreshorten the fuselage: rear three-quarter, not top-down
   var s = size;
   // Soft shadow blob under the aircraft sells height over the ground.
+  ctx.fillStyle = 'rgba(8,30,44,0.20)';
+  ctx.beginPath(); ctx.ellipse(s * 0.10, s * 0.42, s * 0.78, s * 0.20, 0, 0, 7); ctx.fill();
   // Main wing with ember-orange tips and aileron split lines.
   var wingGrad = ctx.createLinearGradient(-s, 0, s, 0);
   wingGrad.addColorStop(0, '#d8542e'); wingGrad.addColorStop(0.16, '#f3ead8');

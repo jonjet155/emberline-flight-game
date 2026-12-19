@@ -10,27 +10,58 @@ function shade(hex, f) {
 }
 EL.shade = shade;
 
-// Biome colour from height, slope and which island the quad belongs to.
-function groundColour(x, z, h, slope, amb) {
-  var volcano = EL.dist2d(x, z, 1500, 3300) < 1250;
-  var glacier = EL.dist2d(x, z, -2400, -4300) < 1080;
-  var canyon = EL.dist2d(x, z, -900, 2900) < 980;
-  var c;
-  if (h < 2.5) c = '#e3cf9e';                                    // sand
-  else if (glacier) c = h > 60 ? '#eef4f8' : '#cfe2ec';          // ice and snow
-  else if (volcano) c = h > 330 ? '#4a3a36' : h > 150 ? '#6b5548' : '#7d6a52'; // ash slopes
-  else if (canyon) c = h > 170 ? '#a9714b' : '#c08a58';          // red rock
-  else if (h > 210) c = '#8d9299';                               // bare peak
-  else if (h > 120) c = '#5d7a4a';                               // high scrub
-  else if (h > 34) c = '#4c7a3f';                                // forest green
-  else c = '#6da354';                                            // meadow
-  var f = amb * (1 - Math.min(0.42, slope * 0.55)) * (0.93 + EL.smoothNoise(x / 340, z / 340) * 0.14);
-  return shade(c, f);
+// Continuous height ramp: colour blends between stops instead of jumping
+// at thresholds, so slopes read as shaded ground, not a checkerboard.
+function hexRgb(hex) {
+  var n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rampColour(stops, h) {
+  if (h <= stops[0][0]) return stops[0][1];
+  for (var i = 1; i < stops.length; i++) {
+    if (h <= stops[i][0]) {
+      var a = stops[i - 1][1], b = stops[i][1];
+      var f = (h - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]);
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    }
+  }
+  return stops[stops.length - 1][1];
+}
+var RAMPS = {
+  green:   [[0, '#dfc99b'], [4, '#c2ba88'], [12, '#8fb464'], [30, '#74a857'], [75, '#5c8a4b'], [135, '#4c7a3f'], [195, '#5d7a4a'], [265, '#7d8478'], [350, '#8d9299']],
+  glacier: [[0, '#b9d2e2'], [28, '#d7e8f2'], [75, '#eef4f8'], [160, '#ffffff']],
+  volcano: [[0, '#8a7358'], [85, '#77604c'], [185, '#63503f'], [330, '#4a3a36'], [540, '#3c2f2c']],
+  canyon:  [[0, '#c99a68'], [65, '#c08a58'], [175, '#a9714b'], [310, '#8d5a3c']],
+};
+
+// Precompute stop colours as rgb triples once; parsing hex per quad per
+// frame is the kind of cost that quietly halves the frame rate.
+Object.keys(RAMPS).forEach(function (k) {
+  RAMPS[k] = RAMPS[k].map(function (s) { return [s[0], hexRgb(s[1])]; });
+});
+
+// Biome colour from height, slope direction and which island the quad is on.
+// gx/gz are the height gradients: west/north-facing slopes catch the sun,
+// east/south-facing slopes fall into shade (a simple hillshade).
+function groundColour(x, z, h, gx, gz, amb) {
+  var ramp = RAMPS.green;
+  var dgx = x + 2400, dgz = z + 4300, dvx = x - 1500, dvz = z - 3300, dcx = x + 900, dcz = z - 2900;
+  if (dgx * dgx + dgz * dgz < 1080 * 1080) ramp = RAMPS.glacier;
+  else if (dvx * dvx + dvz * dvz < 1250 * 1250) ramp = RAMPS.volcano;
+  else if (dcx * dcx + dcz * dcz < 980 * 980) ramp = RAMPS.canyon;
+  var c = rampColour(ramp, h);
+  var hill = EL.clamp(0.94 + gx * 0.42 + gz * 0.24, 0.74, 1.10);
+  var f = amb * hill * (0.99 + EL.smoothNoise(x / 260, z / 260) * 0.02);
+  return 'rgb(' + Math.min(255, c[0] * f | 0) + ',' + Math.min(255, c[1] * f | 0) + ',' + Math.min(255, c[2] * f | 0) + ')';
+}
+function hexAlpha(hex, a) {
+  var c = hexRgb(hex);
+  return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
 }
 
 EL.drawTerrain = function (ctx, cam, palette, t) {
-  drawTerrainPass(ctx, cam, palette, 300, 5600, 2350); // far coast + volcano silhouette
-  drawTerrainPass(ctx, cam, palette, 95, 2500, 0);     // near detail
+  drawTerrainPass(ctx, cam, palette, 260, 5600, 2350); // far coast + volcano silhouette
+  drawTerrainPass(ctx, cam, palette, 78, 2500, 0);     // near detail
   drawTrees(ctx, cam, palette);
   drawRunway(ctx, cam, palette, t);
   drawVolcanoSmoke(ctx, cam, t);
@@ -52,9 +83,19 @@ function drawTerrainPass(ctx, cam, palette, step, radius, innerRadius) {
       if (dc > radius || dc < innerRadius) continue;
       var h00 = H(ix, iz), h10 = H(ix + 1, iz), h01 = H(ix, iz + 1), h11 = H(ix + 1, iz + 1);
       var hMax = Math.max(h00, h10, h01, h11);
-      if (hMax < 0.4) continue; // open sea is the sky pass's job
-      quads.push({ ix: ix, iz: iz, d: dc, h: (h00 + h10 + h01 + h11) / 4,
-                   slope: Math.abs(h10 - h00) / step + Math.abs(h01 - h00) / step });
+      var hAvg = (h00 + h10 + h01 + h11) / 4;
+      if (hMax < 0.4 || (step <= 95 && hAvg < 1.2 && hMax < 6)) {
+        // Shallow fringe near the coast: translucent turquoise over the sea
+        // gradient so depth shoals visibly toward every beach. Mostly-drowned
+        // shore quads join the fringe instead of painting a sand apron.
+        if (step <= 95 && hMax > -11) quads.push({ ix: ix, iz: iz, d: dc, h: hAvg, water: true });
+        continue;
+      }
+      // Wide-stencil gradient: micro-noise in the heightfield must not flip
+      // the hillshade from quad to quad (that was the checkerboard).
+      quads.push({ ix: ix, iz: iz, d: dc, h: hAvg,
+                   gx: (H(ix + 2, iz) + H(ix + 2, iz + 1) - H(ix - 1, iz) - H(ix - 1, iz + 1)) / (6 * step),
+                   gz: (H(ix, iz + 2) + H(ix + 1, iz + 2) - H(ix, iz - 1) - H(ix + 1, iz - 1)) / (6 * step) });
     }
   }
   quads.sort(function (a, b) { return b.d - a.d; });
@@ -67,14 +108,17 @@ function drawTerrainPass(ctx, cam, palette, step, radius, innerRadius) {
       cam.project(x0, Math.max(H(quad.ix, quad.iz + 1), -2), z0 + step),
     ];
     if (pts.some(function (p) { return !p; })) continue;
-    ctx.fillStyle = groundColour(x0 + step / 2, z0 + step / 2, quad.h, quad.slope, palette.amb);
+    ctx.fillStyle = quad.water
+      ? hexAlpha(palette.seaHi, EL.clamp(0.20 + quad.h * 0.02, 0, 0.20))
+      : groundColour(x0 + step / 2, z0 + step / 2, quad.h, quad.gx, quad.gz, palette.amb);
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (var i = 1; i < 4; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath(); ctx.fill();
-    // Distance haze so the coast melts into the horizon.
-    if (quad.d > 1300) {
-      ctx.fillStyle = palette.fog + Math.min(0.62, (quad.d - 1300) / 1900) + ')';
+    // Distance haze so the coast melts into the horizon, without washing
+    // the volcano out to grey.
+    if (quad.d > 1600) {
+      ctx.fillStyle = palette.fog + Math.min(0.42, (quad.d - 1600) / 2400) + ')';
       ctx.fill();
     }
   }
@@ -180,24 +224,42 @@ EL.drawMissionObjects = function (ctx, cam, mission, t) {
     var done = idx < mission.ringIdx;
     var centre = cam.project(ring.x, ring.y, ring.z);
     if (!centre || centre.depth > 5200) return;
-    var colour = done ? 'rgba(120,220,150,0.35)' : active ? '#ffd94d' : 'rgba(140,200,235,0.55)';
-    ctx.strokeStyle = colour;
-    ctx.lineWidth = Math.max(2, 1500 / centre.depth);
-    if (active) { ctx.shadowColor = '#ffbe2e'; ctx.shadowBlur = 18; }
-    ctx.beginPath();
-    for (var i = 0; i <= 28; i++) {
-      var a = (i / 28) * Math.PI * 2;
-      // Ring plane faces its heading so it reads as a gate to thread.
-      var px = ring.x + Math.cos(a) * ring.r * Math.cos(ring.heading);
-      var pz = ring.z + Math.cos(a) * ring.r * Math.sin(ring.heading);
-      var py = ring.y + Math.sin(a) * ring.r;
-      var p = cam.project(px, py, pz);
-      if (!p) { ctx.moveTo(centre.x, centre.y); continue; }
-      i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+    var colour = done ? 'rgba(120,220,150,0.4)' : active ? '#ffd94d' : 'rgba(150,212,245,0.85)';
+    var ringPath = function (scaleR) {
+      ctx.beginPath();
+      for (var i = 0; i <= 36; i++) {
+        var a = (i / 36) * Math.PI * 2;
+        // Ring plane faces its heading so it reads as a gate to thread.
+        var px = ring.x + Math.cos(a) * ring.r * scaleR * Math.cos(ring.heading);
+        var pz = ring.z + Math.cos(a) * ring.r * scaleR * Math.sin(ring.heading);
+        var py = ring.y + Math.sin(a) * ring.r * scaleR;
+        var p = cam.project(px, py, pz);
+        if (!p) { ctx.moveTo(centre.x, centre.y); continue; }
+        i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
+      }
+    };
+    if (active) {
+      // Wide soft halo, a pulsing outer echo, then the bright gate itself
+      // with a white-hot core: the active ring owns its patch of sky.
+      ctx.strokeStyle = 'rgba(255,190,46,0.20)';
+      ctx.lineWidth = Math.max(7, 6200 / centre.depth);
+      ringPath(1.02); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,217,77,' + (0.30 + 0.16 * Math.sin(t * 4)) + ')';
+      ctx.lineWidth = Math.max(1.6, 1300 / centre.depth);
+      ringPath(1.14 + 0.035 * Math.sin(t * 4)); ctx.stroke();
+      ctx.shadowColor = '#ffbe2e'; ctx.shadowBlur = 24;
     }
-    ctx.stroke(); ctx.shadowBlur = 0;
-    if (active) { // pulsing beacon beam so the next ring is findable
-      var top = cam.project(ring.x, ring.y + 260, ring.z);
+    if (!active && !done) { ctx.shadowColor = 'rgba(90,180,240,0.8)'; ctx.shadowBlur = 9; }
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = Math.max(2.4, (active ? 2700 : 3600) / centre.depth);
+    ringPath(1); ctx.stroke(); ctx.shadowBlur = 0;
+    if (active) {
+      ctx.strokeStyle = 'rgba(255,252,238,0.9)';
+      ctx.lineWidth = Math.max(1.2, 850 / centre.depth);
+      ringPath(1); ctx.stroke();
+    }
+    if (active) { // short pulsing beacon beam so the next ring is findable
+      var top = cam.project(ring.x, ring.y + ring.r * 1.45, ring.z);
       if (top) {
         ctx.strokeStyle = 'rgba(255,217,77,' + (0.35 + 0.25 * Math.sin(t * 4)) + ')';
         ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(centre.x, centre.y); ctx.lineTo(top.x, top.y); ctx.stroke();

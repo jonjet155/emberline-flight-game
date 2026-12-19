@@ -43,13 +43,21 @@ EL.drawCampaignMap = function (ctx, w, h, save, selected, t) {
     }
     ctx.font = '600 15px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fillText(isle.name, p.x, p.y + r + 17);
+    ctx.shadowColor = 'rgba(6,24,36,0.85)'; ctx.shadowBlur = 4;
+    // Frostbite Shelf's name sits in open sea west of the shelf: below the
+    // island it would land on the Vesper Isle node.
+    if (isle.name === 'Frostbite Shelf') ctx.fillText(isle.name, p.x - r - 62, p.y + 2);
+    else ctx.fillText(isle.name, p.x, p.y + r + 17);
+    ctx.shadowBlur = 0;
   });
-  // Home strip marker.
+  // Home strip marker. The HOME tag sits west of the strip in open sea so
+  // it clears the Ember Cay blob and the route lines leaving it.
   var home = toMap(0, 0);
   ctx.fillStyle = '#fff'; ctx.fillRect(home.x - 3, home.y - 16, 6, 32);
-  ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d'; ctx.textAlign = 'center';
-  ctx.fillText('HOME', home.x, home.y - 26);
+  ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d'; ctx.textAlign = 'right';
+  ctx.shadowColor = 'rgba(6,24,36,0.85)'; ctx.shadowBlur = 4;
+  ctx.fillText('HOME', home.x - 48, home.y - 20);
+  ctx.shadowBlur = 0;
 
   // Route line through the sortie nodes in campaign order.
   ctx.strokeStyle = 'rgba(255,217,77,0.55)'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]);

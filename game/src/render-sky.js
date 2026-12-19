@@ -16,10 +16,28 @@ EL.drawSky = function (ctx, cam, palette, timeOfDay, t) {
   var g = ctx.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
   g.addColorStop(0, palette.top); g.addColorStop(0.62, palette.mid); g.addColorStop(1, palette.low);
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  // Sea fills everything below the horizon; terrain paints over it.
+  // Sea fills everything below the horizon; terrain paints over it. The
+  // gradient runs pale at the horizon to deep water under the aircraft.
   var sg = ctx.createLinearGradient(0, horizon, 0, h);
-  sg.addColorStop(0, palette.seaHi); sg.addColorStop(0.25, palette.sea); sg.addColorStop(1, palette.sea);
+  sg.addColorStop(0, palette.seaHi);
+  sg.addColorStop(0.14, EL.shade(palette.sea, 1.14));
+  sg.addColorStop(0.45, palette.sea);
+  sg.addColorStop(1, EL.shade(palette.sea, 0.68));
   ctx.fillStyle = sg; ctx.fillRect(0, Math.max(0, horizon), w, h);
+  // Shimmer bands drifting on the swell (terrain covers them over land).
+  var shimmer = timeOfDay === 'night' ? 0.35 : 1;
+  ctx.lineCap = 'round';
+  for (var b = 0; b < 52; b++) {
+    var bf = Math.pow(EL.hash2(b, 71), 1.5);
+    var by = horizon + 6 + bf * (h - horizon - 14);
+    if (by < 0 || by > h) continue;
+    var bx = EL.hash2(b, 83) * w;
+    var blen = (26 + EL.hash2(b, 97) * 110) * (0.35 + bf);
+    var tw = 0.5 + 0.5 * Math.sin(t * 2.2 + b * 2.39);
+    ctx.strokeStyle = 'rgba(225,246,255,' + ((0.05 + 0.13 * tw * bf) * shimmer) + ')';
+    ctx.lineWidth = 1.4 + bf * 2.2;
+    ctx.beginPath(); ctx.moveTo(bx - blen / 2, by); ctx.lineTo(bx + blen / 2, by); ctx.stroke();
+  }
 
   if (timeOfDay === 'night') {
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
@@ -57,19 +75,22 @@ EL.drawSky = function (ctx, cam, palette, timeOfDay, t) {
     ctx.ellipse(p.x + s * 0.5, p.y + s * 0.06, s * 0.65, s * 0.24, 0, 0, 7);
     ctx.fill();
   }
-  // Sea sparkle: short bright strokes on a deterministic lattice.
-  ctx.strokeStyle = timeOfDay === 'night' ? 'rgba(140,180,220,0.35)' : 'rgba(255,255,255,0.4)';
-  ctx.lineWidth = 2;
-  var step = 260;
-  var gx0 = Math.floor((cam.x - 2600) / step), gz0 = Math.floor((cam.z - 2600) / step);
-  ctx.beginPath();
-  for (var ix = gx0; ix < gx0 + 21; ix++) for (var iz = gz0; iz < gz0 + 21; iz++) {
-    var wx = ix * step + EL.hash2(ix, iz) * 150, wz = iz * step + EL.hash2(iz, ix) * 150;
+  // Sea sparkle: short bright strokes on a deterministic lattice, each
+  // twinkling on its own phase so the surface glitters instead of sitting flat.
+  var step = 240;
+  var gx0 = Math.floor((cam.x - 3000) / step), gz0 = Math.floor((cam.z - 3000) / step);
+  for (var ix = gx0; ix < gx0 + 26; ix++) for (var iz = gz0; iz < gz0 + 26; iz++) {
+    if (EL.hash2(ix * 5, iz * 3) < 0.38) continue;
+    var wx = ix * step + EL.hash2(ix, iz) * 130, wz = iz * step + EL.hash2(iz, ix) * 130;
     if (EL.groundHeight(wx, wz) > 1) continue;
     var q = cam.project(wx, 0.5, wz);
-    if (!q || q.depth > 2600) continue;
-    var len = Math.max(3, 900 / q.depth * (0.7 + 0.3 * Math.sin(t * 2 + ix * 3 + iz)));
-    ctx.moveTo(q.x - len, q.y); ctx.lineTo(q.x + len, q.y);
+    if (!q || q.depth > 3000 || q.x < -40 || q.x > w + 40 || q.y < horizon || q.y > h + 10) continue;
+    var twinkle = 0.5 + 0.5 * Math.sin(t * 3.1 + ix * 12.9 + iz * 7.7);
+    var alpha = (timeOfDay === 'night' ? 0.12 : 0.16) + 0.38 * twinkle * twinkle;
+    ctx.strokeStyle = timeOfDay === 'night'
+      ? 'rgba(160,200,235,' + alpha + ')' : 'rgba(255,255,255,' + alpha + ')';
+    ctx.lineWidth = Math.max(1.4, 1500 / q.depth);
+    var len = Math.max(3, 1500 / q.depth * (0.65 + 0.55 * twinkle));
+    ctx.beginPath(); ctx.moveTo(q.x - len, q.y); ctx.lineTo(q.x + len, q.y); ctx.stroke();
   }
-  ctx.stroke();
 };
