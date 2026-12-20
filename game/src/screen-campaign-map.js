@@ -145,14 +145,16 @@ EL.drawCampaignMap = function (ctx, w, h, save, selected, t, story) {
   var cardX = w * 0.685, cardY = 96, cardW = w - cardX - 30;
   EL.hudPanel(ctx, cardX, cardY, cardW, 552);
   ctx.textAlign = 'left';
-  ctx.font = '800 19px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
-  ctx.fillText('SORTIE ' + s.n + ' OF 10 · ' + s.time.toUpperCase() + ' · WIND ' + s.wind + ' m/s', cardX + 24, cardY + 36);
+  var cardHead = 'SORTIE ' + s.n + ' OF 10 · ' + s.time.toUpperCase() + ' · WIND ' + s.wind + ' m/s';
+  EL.fitFont(ctx, cardHead, cardW - 48, '800', 19); ctx.fillStyle = '#9fc3da';
+  ctx.fillText(cardHead, cardX + 24, cardY + 36);
   ctx.font = '900 33px system-ui, sans-serif'; ctx.fillStyle = '#fff';
   wrapText(ctx, s.name, cardX + 24, cardY + 76, cardW - 48, 37, 2);
   ctx.font = '600 18px system-ui, sans-serif'; ctx.fillStyle = '#dcebf5';
   wrapText(ctx, s.brief, cardX + 24, cardY + 140, cardW - 48, 25, 4);
-  ctx.font = '800 19px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
+  EL.fitFont(ctx, 'Stage 1: ' + s.goal, cardW - 48, '800', 19); ctx.fillStyle = '#ffd94d';
   ctx.fillText('Stage 1: ' + s.goal, cardX + 24, cardY + 240);
+  EL.fitFont(ctx, 'Stage 2: Return & graded landing', cardW - 48, '800', 19);
   ctx.fillStyle = '#b9d4e6';
   ctx.fillText('Stage 2: Return & graded landing', cardX + 24, cardY + 266);
   ctx.font = '700 18px system-ui, sans-serif'; ctx.fillStyle = '#fff';
@@ -197,11 +199,12 @@ EL.drawCampaignMap = function (ctx, w, h, save, selected, t, story) {
   ctx.fillText(lockedSel ? '🔒 LOCKED — clear sortie ' + (s.n - 1) : '▶  FLY  (Enter)', cardX + cardW / 2, cardY + 519);
 
   if (story) {
-    ctx.textAlign = 'left'; ctx.font = 'italic 700 16px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
-    ctx.shadowColor = 'rgba(6,24,36,0.9)'; ctx.shadowBlur = 5;
-    ctx.fillText('Tamsin, Ashen Tower: “Vesper field is closed.', 34, h - 112);
-    ctx.fillText('Lantern Reef is your way home, Ember 07.”', 34, h - 88);
-    ctx.shadowBlur = 0;
+    // Radio plate with Tamsin's profile column, bottom-left.
+    EL.hudPanel(ctx, 24, h - 144, 450, 66);
+    EL.drawTamsinAvatar(ctx, 33, h - 135, 48);
+    ctx.textAlign = 'left'; ctx.font = 'italic 700 15px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('Tamsin, Ashen Tower: “Vesper field is closed.', 93, h - 119);
+    ctx.fillText('Lantern Reef is your way home, Ember 07.”', 93, h - 96);
   }
 
   // Footer: credits, feats, controls.

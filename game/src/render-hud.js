@@ -11,6 +11,99 @@ function hudPanel(ctx, x, y, w, h) {
 }
 EL.hudPanel = hudPanel;
 
+// Shrink a font until the text fits inside its panel: no label may cross
+// the panel border, whatever the sortie/stage numbers make it say.
+function fitFont(ctx, text, maxW, weight, startSize) {
+  var size = startSize;
+  ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
+  while (size > 10 && ctx.measureText(text).width > maxW) {
+    size -= 0.5;
+    ctx.font = weight + ' ' + size + 'px system-ui, sans-serif';
+  }
+  return size;
+}
+EL.fitFont = fitFont;
+
+// Tamsin Cole's radio profile column: a code-drawn portrait (tower
+// controller with headset + mic, dusk sky and tower silhouette behind her)
+// in a bordered box, so every radio line reads as a person talking.
+function drawTamsinAvatar(ctx, x, y, size) {
+  var u = size / 48;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x, y, size, size, 7 * u); ctx.clip();
+  var sky = ctx.createLinearGradient(0, y, 0, y + size);
+  sky.addColorStop(0, '#2c5d7d'); sky.addColorStop(0.62, '#c96a4a'); sky.addColorStop(1, '#f0a35e');
+  ctx.fillStyle = sky; ctx.fillRect(x, y, size, size);
+  // Ashen Tower silhouette behind her shoulder.
+  ctx.fillStyle = 'rgba(24,34,48,0.75)';
+  ctx.fillRect(x + 36 * u, y + 14 * u, 4 * u, 34 * u);
+  ctx.beginPath(); ctx.roundRect(x + 32.5 * u, y + 7 * u, 11 * u, 9 * u, 2 * u); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.fillRect(x + 35 * u, y + 10 * u, 6 * u, 3.5 * u);
+  ctx.strokeStyle = 'rgba(24,34,48,0.75)'; ctx.lineWidth = 1.6 * u;
+  ctx.beginPath(); ctx.moveTo(x + 38 * u, y + 7 * u); ctx.lineTo(x + 38 * u, y + 2 * u); ctx.stroke();
+  // Shoulders: navy tower uniform with an ember scarf.
+  ctx.fillStyle = '#22364e';
+  ctx.beginPath();
+  ctx.moveTo(x + 4 * u, y + 48 * u);
+  ctx.quadraticCurveTo(x + 6 * u, y + 35 * u, x + 17 * u, y + 33 * u);
+  ctx.lineTo(x + 31 * u, y + 33 * u);
+  ctx.quadraticCurveTo(x + 42 * u, y + 35 * u, x + 44 * u, y + 48 * u);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d8542e';
+  ctx.beginPath();
+  ctx.moveTo(x + 18 * u, y + 33 * u); ctx.lineTo(x + 24 * u, y + 41 * u);
+  ctx.lineTo(x + 30 * u, y + 33 * u); ctx.lineTo(x + 27 * u, y + 32 * u);
+  ctx.lineTo(x + 24 * u, y + 37 * u); ctx.lineTo(x + 21 * u, y + 32 * u);
+  ctx.closePath(); ctx.fill();
+  // Neck + face.
+  ctx.fillStyle = '#d99a72'; ctx.fillRect(x + 21 * u, y + 27 * u, 6 * u, 7 * u);
+  ctx.fillStyle = '#eebd96';
+  ctx.beginPath(); ctx.ellipse(x + 24 * u, y + 20 * u, 9.5 * u, 10.5 * u, 0, 0, 7); ctx.fill();
+  // Dark bob hair framing the face.
+  ctx.fillStyle = '#2e2126';
+  ctx.beginPath();
+  ctx.moveTo(x + 13.5 * u, y + 30 * u);
+  ctx.quadraticCurveTo(x + 11 * u, y + 8 * u, x + 24 * u, y + 7.5 * u);
+  ctx.quadraticCurveTo(x + 37 * u, y + 8 * u, x + 34.5 * u, y + 30 * u);
+  ctx.lineTo(x + 31 * u, y + 30 * u);
+  ctx.quadraticCurveTo(x + 33 * u, y + 15 * u, x + 28 * u, y + 12.5 * u);
+  ctx.quadraticCurveTo(x + 20 * u, y + 10.5 * u, x + 16.5 * u, y + 15 * u);
+  ctx.quadraticCurveTo(x + 15 * u, y + 22 * u, x + 17 * u, y + 30 * u);
+  ctx.closePath(); ctx.fill();
+  // Eyes, brows, smile.
+  ctx.fillStyle = '#2e2126';
+  ctx.beginPath(); ctx.arc(x + 20.4 * u, y + 20.5 * u, 1.15 * u, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 27.6 * u, y + 20.5 * u, 1.15 * u, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#2e2126'; ctx.lineWidth = 1.1 * u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x + 18.6 * u, y + 17.8 * u); ctx.lineTo(x + 22 * u, y + 17.4 * u); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 26 * u, y + 17.4 * u); ctx.lineTo(x + 29.4 * u, y + 17.8 * u); ctx.stroke();
+  ctx.strokeStyle = '#a85a44'; ctx.lineWidth = 1.3 * u;
+  ctx.beginPath(); ctx.arc(x + 24 * u, y + 24.6 * u, 3.4 * u, 0.25, Math.PI - 0.25); ctx.stroke();
+  ctx.fillStyle = 'rgba(232,130,100,0.45)';
+  ctx.beginPath(); ctx.ellipse(x + 17.8 * u, y + 24 * u, 2.2 * u, 1.4 * u, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 30.2 * u, y + 24 * u, 2.2 * u, 1.4 * u, 0, 0, 7); ctx.fill();
+  // Headset: band, ember ear cups, mic boom to her mouth.
+  ctx.strokeStyle = '#1c2733'; ctx.lineWidth = 2.6 * u;
+  ctx.beginPath(); ctx.arc(x + 24 * u, y + 19 * u, 11.5 * u, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+  ctx.fillStyle = '#d8542e';
+  ctx.beginPath(); ctx.roundRect(x + 10.8 * u, y + 18 * u, 4.6 * u, 8 * u, 2 * u); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x + 32.6 * u, y + 18 * u, 4.6 * u, 8 * u, 2 * u); ctx.fill();
+  ctx.strokeStyle = '#1c2733'; ctx.lineWidth = 1.8 * u;
+  ctx.beginPath();
+  ctx.moveTo(x + 34.5 * u, y + 25.5 * u);
+  ctx.quadraticCurveTo(x + 34 * u, y + 30.5 * u, x + 28.6 * u, y + 29.2 * u);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd94d';
+  ctx.beginPath(); ctx.arc(x + 28 * u, y + 29 * u, 1.9 * u, 0, 7); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,179,71,0.9)'; ctx.lineWidth = Math.max(1.5, 2 * u);
+  ctx.beginPath(); ctx.roundRect(x, y, size, size, 7 * u); ctx.stroke();
+  // Live-radio dot on the profile box corner.
+  ctx.fillStyle = '#7dd87d'; ctx.strokeStyle = 'rgba(7,13,21,0.9)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x + size - 3 * u, y + 3 * u, 3.4 * u, 0, 7); ctx.fill(); ctx.stroke();
+}
+EL.drawTamsinAvatar = drawTamsinAvatar;
+
 EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockpit, story) {
   var w = cam.w, h = cam.h;
   var speedKt = Math.round(plane.speed * EL.KT);
@@ -57,19 +150,23 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
   // Objective panel top-left: aircraft, sortie, goal, and the checklist
   // goals with the ones already earned ticked off.
   var checklist = story ? story.checklist : [];
-  hudPanel(ctx, 18, 14, 358, 118 + checklist.length * 27);
+  hudPanel(ctx, 18, 14, 360, 118 + checklist.length * 27);
   ctx.textAlign = 'left';
-  ctx.font = '900 23px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
-  ctx.fillText(EL.PLANE_NAME + ' · SORTIE ' + mission.sortie.n + ' · STAGE ' + mission.stage + '/2', 34, 38);
-  ctx.font = '800 22px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText(mission.stage === 2 ? 'Return home & land' : mission.sortie.goal, 34, 66);
-  ctx.font = '700 18px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
+  var objTitle = EL.PLANE_NAME + ' · SORTIE ' + mission.sortie.n + ' · STAGE ' + mission.stage + '/2';
+  fitFont(ctx, objTitle, 360 - 32, '900', 23); ctx.fillStyle = '#ffd94d';
+  ctx.fillText(objTitle, 34, 38);
+  var objGoal = mission.stage === 2 ? 'Return home & land' : mission.sortie.goal;
+  fitFont(ctx, objGoal, 360 - 32, '800', 22); ctx.fillStyle = '#fff';
+  ctx.fillText(objGoal, 34, 66);
+  ctx.fillStyle = '#cfe6f5';
   var prog = mission.stage === 2 ? 'Grade: speed·sink·centre'
     : 'Progress ' + (mission.sortie.type === 'escort' || mission.sortie.type === 'rescue'
         ? Math.floor(mission.progress) + 's / ' + mission.need + 's'
         : Math.floor(mission.progress) + ' / ' + mission.need);
   var toGo = mission.stage === 1 && mission.need > mission.progress ? ' · ' + Math.ceil(mission.need - mission.progress) + ' to go' : '';
-  ctx.fillText(prog + toGo + '    ⛁ ' + save.credits + ' cr', 34, 94);
+  var progText = prog + toGo + '    ⛁ ' + save.credits + ' cr';
+  fitFont(ctx, progText, 360 - 32, '700', 18);
+  ctx.fillText(progText, 34, 94);
   checklist.forEach(function (item, i) {
     var cy = 124 + i * 27;
     ctx.font = '800 17px system-ui, sans-serif';
@@ -216,7 +313,7 @@ function drawInstrumentStrip(ctx, w, h, plane, mission, story, profile) {
     ctx.textAlign = 'left'; ctx.fillStyle = '#8fd8ff';
     ctx.fillText(sTxt, 35, h - 218);
   }
-  drawRadioLine(ctx, 748, h - 180, story);
+  drawRadioLine(ctx, 748, h - 176, story);
   EL.drawInstrumentPanel(ctx, 12, h - 154, w - 24, 148, plane, profile);
 }
 
@@ -243,20 +340,21 @@ function drawPartChips(ctx, w, h, plane, story) {
     ctx.font = '700 12.5px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
     ctx.fillText(chip[1], cx, sy + 35);
   });
-  // Radio plate, two lines, bottom-left above the dash.
+  // Radio plate with Tamsin's profile column, bottom-left above the dash.
   if (story.radio) {
-    hudPanel(ctx, 18, h - 280, 330, 58);
+    hudPanel(ctx, 18, h - 286, 338, 64);
+    drawTamsinAvatar(ctx, 26, h - 278, 48);
     ctx.textAlign = 'left';
-    ctx.font = '900 13.5px system-ui, sans-serif'; ctx.fillStyle = '#ffb347';
-    ctx.fillText(story.radio.who, 34, h - 262);
-    ctx.font = '700 15.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.font = '900 13px system-ui, sans-serif'; ctx.fillStyle = '#ffb347';
+    ctx.fillText(story.radio.who, 86, h - 270);
+    ctx.font = '700 14.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
     var words = ('“' + story.radio.text + '”').split(' '), line = '', lines = [];
     words.forEach(function (word) {
-      if (ctx.measureText(line + ' ' + word).width > 296 && line) { lines.push(line); line = word; }
+      if (ctx.measureText(line + ' ' + word).width > 254 && line) { lines.push(line); line = word; }
       else line = line ? line + ' ' + word : word;
     });
     if (line) lines.push(line);
-    lines.slice(0, 2).forEach(function (ln, i) { ctx.fillText(ln, 34, h - 240 + i * 19); });
+    lines.slice(0, 2).forEach(function (ln, i) { ctx.fillText(ln, 86, h - 250 + i * 18); });
   }
   var feel = EL.feelTier(story.feelChain);
   ctx.font = '900 21px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#8fd8ff';
@@ -290,11 +388,12 @@ function drawFinalApproach(ctx, w, plane, mission, story) {
 function drawRadioLine(ctx, rightX, y, story) {
   if (!story.radio) return;
   var text = story.radio.who + ': “' + story.radio.text + '”';
-  ctx.font = '800 17.5px system-ui, sans-serif';
-  var tw = ctx.measureText(text).width + 28;
-  hudPanel(ctx, rightX - tw, y - 17, tw, 34);
+  ctx.font = '800 15.5px system-ui, sans-serif';
+  var avatar = 34, tw = ctx.measureText(text).width + avatar + 30;
+  hudPanel(ctx, rightX - tw, y - 21, tw, 42);
+  drawTamsinAvatar(ctx, rightX - tw + 5, y - 17, avatar);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffe9a8';
-  ctx.fillText(text, rightX - 14, y + 1);
+  ctx.fillText(text, rightX - 13, y + 1);
 }
 EL.drawRadioLine = drawRadioLine;
 
@@ -312,8 +411,10 @@ function drawDecisionCard(ctx, w, h, decision, cockpit) {
     ctx.fillText('DECISION', x + 18, y + 22);
     ctx.font = '900 27px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
     ctx.fillText(decision.title.replace(' — FINAL APPROACH', ''), x + 18, y + 50);
-    ctx.font = 'italic 700 13px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
-    ctx.fillText('Tamsin: “' + decision.quote + '”', x + 18, y + 74);
+    drawTamsinAvatar(ctx, x + 18, y + 61, 25);
+    var quoteText = 'Tamsin: “' + decision.quote + '”';
+    fitFont(ctx, quoteText, cw - 18 - 33 - 14, 'italic 700', 12.5); ctx.fillStyle = '#ffe9a8';
+    ctx.fillText(quoteText, x + 51, y + 74);
     decision.options.forEach(function (opt, i) {
       var oy = y + 88 + i * 74, oh = 66;
       ctx.fillStyle = i === 0 ? 'rgba(46,139,87,0.32)' : 'rgba(216,84,46,0.32)';
@@ -337,8 +438,11 @@ function drawDecisionCard(ctx, w, h, decision, cockpit) {
   ctx.textAlign = 'center';
   ctx.font = '900 30px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
   ctx.fillText(decision.title, w / 2, y2 + 34);
-  ctx.font = 'italic 700 17px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
-  ctx.fillText('Tamsin, Ashen Tower: “' + decision.quote + '”', w / 2, y2 + 64);
+  ctx.font = 'italic 700 16px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+  var chaseQuote = 'Tamsin, Ashen Tower: “' + decision.quote + '”';
+  var chaseQuoteW = ctx.measureText(chaseQuote).width;
+  drawTamsinAvatar(ctx, w / 2 - chaseQuoteW / 2 - 40, y2 + 49, 30);
+  ctx.fillText(chaseQuote, w / 2 + 18, y2 + 64);
   decision.options.forEach(function (opt, i) {
     var ox = x2 + 24 + i * (cw2 / 2 - 12), ow = cw2 / 2 - 36, oy = y2 + 84, oh = 92;
     ctx.fillStyle = i === 0 ? 'rgba(46,139,87,0.30)' : 'rgba(216,84,46,0.30)';

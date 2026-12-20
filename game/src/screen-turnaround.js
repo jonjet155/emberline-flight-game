@@ -40,14 +40,15 @@ EL.drawTurnaround = function (ctx, w, h, save, story, profile, t) {
   drawAirframe(ctx, 346, 132, 430, 478, story, profile, save);
   var cards = drawPickCards(ctx, 796, 132, 450, save, story, profile);
 
-  // Bottom strip: radio state + controls.
+  // Bottom strip: Tamsin's profile column + radio state + controls.
   EL.hudPanel(ctx, 34, 626, w - 68, 62);
-  ctx.textAlign = 'left'; ctx.font = '700 16.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
-  ctx.fillText(story.radio.who + ': “' + story.radio.text + '”', 54, 648);
-  ctx.font = '600 15.5px system-ui, sans-serif'; ctx.fillStyle = '#b9d4e6';
+  EL.drawTamsinAvatar(ctx, 44, 634, 46);
+  ctx.textAlign = 'left'; ctx.font = '700 15.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+  ctx.fillText(story.radio.who + ': “' + story.radio.text + '”', 104, 648);
+  ctx.font = '600 15px system-ui, sans-serif'; ctx.fillStyle = '#b9d4e6';
   ctx.fillText(story.turnaroundPicked
     ? 'Job done — front landfall in ' + EL.fmtClock(story.frontSec) + '. Enter: campaign map.'
-    : 'Keys 1 / 2 / 3 pick the one job · Q skip to map (no job done)', 54, 674);
+    : 'Keys 1 / 2 / 3 pick the one job · Q skip to map (no job done)', 104, 674);
   ctx.textAlign = 'right'; ctx.font = '800 17px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
   ctx.fillText('EMBERLINE · Ashen Coast', w - 54, 660);
   return cards;
@@ -346,16 +347,18 @@ function drawAirframe(ctx, x, y, w, h, story, profile, save) {
 
   var fuelNow = Math.round(story.fuelKg == null ? profile.fuelCap : story.fuelKg);
   ctx.textAlign = 'center';
-  ctx.font = '800 17px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText('Fuel ' + fuelNow + ' / ' + profile.fuelCap + ' kg · reserve ' + EL.RESERVE_KG +
+  var fuelText = 'Fuel ' + fuelNow + ' / ' + profile.fuelCap + ' kg · reserve ' + EL.RESERVE_KG +
                ' kg · reward ×' + story.rewardMult.toFixed(1) +
-               (story.gustBonus ? ' · gust +' + story.gustBonus : ''), cx, y + h - 42);
+               (story.gustBonus ? ' · gust +' + story.gustBonus : '');
+  EL.fitFont(ctx, fuelText, w - 24, '800', 17); ctx.fillStyle = '#fff';
+  ctx.fillText(fuelText, x + w / 2, y + h - 42);
   var refitsOwned = save ? Object.keys(save.owned).filter(function (k) { return save.owned[k]; }).length : 0;
-  ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
-  ctx.fillText((story.route === 'divert-lantern' ? 'Route: divert via Lantern Reef'
+  var routeText = (story.route === 'divert-lantern' ? 'Route: divert via Lantern Reef'
     : story.route === 'push' ? 'Route: push through the gust front'
     : 'Route: direct, fields permitting') +
-    ' · Airframe ' + overall + '% · Refits ' + refitsOwned + '/18', cx, y + h - 16);
+    ' · Airframe ' + overall + '% · Refits ' + refitsOwned + '/18';
+  EL.fitFont(ctx, routeText, w - 24, '700', 15); ctx.fillStyle = '#cfe6f5';
+  ctx.fillText(routeText, x + w / 2, y + h - 16);
 }
 
 function drawPickCards(ctx, x, y, w, save, story, profile) {
