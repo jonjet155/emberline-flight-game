@@ -381,7 +381,7 @@ window.EL = window.EL || {};
       ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.5, 700 / q.depth), 0, 7); ctx.fill();
     });
     if (cockpit) EL.drawCockpit(ctx, W, H, plane, profile, clock);
-    else EL.drawChasePlane(ctx, W * 0.405, H * 0.665, Math.min(W, H) * 0.215, plane, clock);
+    else EL.drawChasePlane(ctx, W * 0.42, H * 0.62, Math.min(W, H) * 0.28, plane, clock);
     EL.drawRain(ctx, W, H, story, clock);
     EL.drawHud(ctx, cam, plane, profile, mission, save, banner, clock, cockpit, story);
   }
@@ -425,7 +425,7 @@ window.EL = window.EL || {};
       mission.ringIdx = 2; mission.progress = 2;
       save.credits = 2450;
       screen = 'fly';
-      showBanner('SORTIE 1 · FIRST RINGS', EL.PLANE_NAME + ' — thread the rings, beat the front home', 999);
+      showBanner('EMBERLINE · FIRST RINGS', EL.PLANE_NAME + ' — thread the rings, beat the front home', 999);
     } else if (name === 'cockpit') {
       mission = EL.buildMission(EL.SORTIES[6]);
       mission.stage = 2; mission.ringIdx = 5; mission.progress = 5;

@@ -178,7 +178,7 @@ EL.goAroundDecision = function (story, plane) {
       { key: '1', label: 'GO AROUND', price: '−14 kg · −1:15 front',
         detail: 'climb out, gear up, second approach' },
       { key: '2', label: 'LAND NOW', price: 'keep 14 kg',
-        detail: 'sink −' + sinkFpm + ' fpm, gear ' + Math.round(plane.parts.gear) + '% — hard landing' },
+        detail: 'sink −' + sinkFpm + ' fpm · gear ' + Math.round(plane.parts.gear) + '% · hard' },
     ],
   };
 };

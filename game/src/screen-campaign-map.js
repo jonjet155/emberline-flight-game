@@ -133,12 +133,12 @@ EL.drawCampaignMap = function (ctx, w, h, save, selected, t, story) {
 
   // Title block, slim and top-left.
   ctx.textAlign = 'left';
-  ctx.font = '900 44px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText('EMBERLINE', 34, 58);
-  ctx.font = '700 20px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
-  ctx.fillText('Ten Sorties over the Ashen Coast', 36, 90);
-  ctx.font = '600 17px system-ui, sans-serif'; ctx.fillStyle = '#dcebf5';
-  ctx.fillText('10 sorties · 20 stages · 18 refits · 20 feats', 36, 118);
+  ctx.font = '900 56px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText('EMBERLINE', 34, 62);
+  ctx.font = '800 23px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
+  ctx.fillText('Ten Sorties over the Ashen Coast', 36, 98);
+  ctx.font = '700 19px system-ui, sans-serif'; ctx.fillStyle = '#dcebf5';
+  ctx.fillText('10 sorties · 20 stages · 18 refits · 20 feats', 36, 128);
 
   // Briefing card for the selected sortie, with the fuel planner decision.
   var s = EL.SORTIES[selected - 1];

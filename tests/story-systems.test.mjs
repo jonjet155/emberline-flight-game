@@ -119,7 +119,7 @@ check('go-around costs 14 kg and 1:15 of front; land-now commits', () => {
   plane.fuel = 64; plane.vspeed = -2.4; plane.gear = true;
   plane.parts = { float: 62, engine: 76, hull: 88, gear: 64 };
   story.decision = EL.goAroundDecision(story, plane);
-  assert.match(story.decision.options[1].detail, /sink −472 fpm, gear 64%/);
+  assert.match(story.decision.options[1].detail, /sink −472 fpm · gear 64%/);
   EL.applyFlightDecision(story, plane, { stage: 2 }, 0);
   assert.equal(plane.fuel, 50);
   assert.equal(story.frontSec, 1184 - 75);

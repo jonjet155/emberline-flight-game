@@ -26,8 +26,8 @@ EL.drawTurnaround = function (ctx, w, h, save, story, profile, t) {
 
   // Title, mechanic, and the same front clock as every other screen.
   ctx.textAlign = 'left';
-  ctx.font = '900 37px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText('TURNAROUND — ' + EL.PLANE_NAME, 34, 44);
+  ctx.font = '900 44px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText('TURNAROUND — ' + EL.PLANE_NAME, 34, 46);
   ctx.font = 'italic 700 17.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
   ctx.fillText('Mara Voss, chief mechanic: “' + EL.QUOTES.mechanicTurnaround + '”', 36, 80);
   ctx.font = '700 17px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
@@ -37,7 +37,7 @@ EL.drawTurnaround = function (ctx, w, h, save, story, profile, t) {
   ctx.fillText('⛁ ' + save.credits + ' credits', w - 40, 100);
 
   drawSortieBoard(ctx, 34, 132, 292, 478, save);
-  drawAirframe(ctx, 346, 132, 430, 478, story, profile);
+  drawAirframe(ctx, 346, 132, 430, 478, story, profile, save);
   var cards = drawPickCards(ctx, 796, 132, 450, save, story, profile);
 
   // Bottom strip: radio state + controls.
@@ -59,7 +59,7 @@ function drawSortieBoard(ctx, x, y, w, h, save) {
   ctx.font = '900 19px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
   ctx.fillText('SORTIE BOARD', x + 18, y + 28);
   ctx.font = '600 14.5px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
-  ctx.fillText('10 sorties · 20 stages', x + 18, y + 52);
+  ctx.fillText('10 sorties · 20 stages · SAVE SLOT 1', x + 18, y + 52);
   EL.SORTIES.forEach(function (s, i) {
     var ry = y + 78 + i * 40;
     var grade = save.grades[s.n];
@@ -70,7 +70,7 @@ function drawSortieBoard(ctx, x, y, w, h, save) {
     ctx.beginPath(); ctx.arc(x + 30, ry, 14, 0, 7); ctx.fill();
     ctx.textAlign = 'center'; ctx.font = '900 15px system-ui, sans-serif'; ctx.fillStyle = '#fff';
     ctx.fillText(locked ? '🔒' : String(s.n), x + 30, ry + 1);
-    ctx.textAlign = 'left'; ctx.font = '700 15px system-ui, sans-serif';
+    ctx.textAlign = 'left'; ctx.font = '800 15.5px system-ui, sans-serif';
     ctx.fillStyle = locked ? '#8fa8bc' : '#fff';
     ctx.fillText(s.name, x + 54, ry);
     ctx.textAlign = 'right'; ctx.font = '900 14px system-ui, sans-serif';
@@ -79,7 +79,7 @@ function drawSortieBoard(ctx, x, y, w, h, save) {
   });
 }
 
-function drawAirframe(ctx, x, y, w, h, story, profile) {
+function drawAirframe(ctx, x, y, w, h, story, profile, save) {
   EL.hudPanel(ctx, x, y, w, h);
   var fx = EL.partEffects(story.parts);
   ctx.textAlign = 'left';
@@ -156,10 +156,13 @@ function drawAirframe(ctx, x, y, w, h, story, profile) {
   ctx.fillText('Fuel ' + fuelNow + ' / ' + profile.fuelCap + ' kg · reserve ' + EL.RESERVE_KG +
                ' kg · reward ×' + story.rewardMult.toFixed(1) +
                (story.gustBonus ? ' · gust +' + story.gustBonus : ''), cx, y + h - 42);
-  ctx.font = '600 14.5px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
-  ctx.fillText(story.route === 'divert-lantern' ? 'Route: divert via Lantern Reef'
+  var overall = Math.round((story.parts.float + story.parts.engine + story.parts.hull + story.parts.gear) / 4);
+  var refitsOwned = save ? Object.keys(save.owned).filter(function (k) { return save.owned[k]; }).length : 0;
+  ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
+  ctx.fillText((story.route === 'divert-lantern' ? 'Route: divert via Lantern Reef'
     : story.route === 'push' ? 'Route: push through the gust front'
-    : 'Route: direct, fields permitting', cx, y + h - 16);
+    : 'Route: direct, fields permitting') +
+    ' · Airframe ' + overall + '% · Refits ' + refitsOwned + '/18', cx, y + h - 16);
 }
 
 function drawPickCards(ctx, x, y, w, save, story, profile) {

@@ -167,6 +167,10 @@ EL.drawCockpit = function (ctx, w, h, plane, profile, t) {
     ctx.font = '600 ' + Math.round(h * 0.016) + 'px system-ui, sans-serif';
     ctx.fillStyle = '#aeb8c4'; ctx.fillText(g.label, gx, gy + r + h * 0.028);
   });
+  // Fuel split across the wing tanks, under the FUEL gauge.
+  ctx.font = '700 ' + Math.round(h * 0.017) + 'px system-ui, sans-serif';
+  ctx.fillStyle = '#cfe6f5'; ctx.textAlign = 'center';
+  ctx.fillText('L ' + Math.round(plane.fuel / 2) + ' · R ' + Math.round(plane.fuel / 2) + ' kg', w * 0.68, dashY + h * 0.255);
   // Artificial horizon in the middle, above the gauges.
   var hx = w * 0.5, hy = dashY + h * 0.028, hr = h * 0.052;
   ctx.save();
@@ -198,9 +202,11 @@ EL.drawCockpit = function (ctx, w, h, plane, profile, t) {
     { label: 'GEAR', on: plane.gear, colour: '#3dff7a' },
     { label: 'FLAP', on: plane.flap > 0, colour: '#ffd94d' },
     { label: 'STALL', on: plane.stalled, colour: '#ff4d4d' },
+    { label: 'LOW FUEL', on: plane.fuel < 25, colour: '#ffb347' },
+    { label: 'HOT ENG', on: !!(plane.parts && plane.parts.engine < 70), colour: '#ff7a3c' },
   ];
   lamps.forEach(function (lamp, i) {
-    var lx = w * (0.115 + i * 0.001), ly = dashY + h * (0.045 + i * 0.055);
+    var lx = w * 0.088, ly = dashY + h * (0.03 + i * 0.05);
     ctx.fillStyle = lamp.on ? lamp.colour : '#2a2f38';
     ctx.beginPath(); ctx.arc(lx, ly, 8, 0, 7); ctx.fill();
     ctx.font = '700 ' + Math.round(h * 0.018) + 'px system-ui, sans-serif';
