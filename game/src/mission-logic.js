@@ -106,7 +106,8 @@ EL.stepMission = function (m, plane, profile, actionHeld, actionTapped, dt, even
     }
   } else if (s.type === 'scoop') {
     var overSea = EL.groundHeight(plane.x, plane.z) < 1;
-    if (actionHeld && overSea && plane.y < 26 && plane.speed * EL.KT > 45) {
+    // A float under 45% cannot skim the sea: no scoop until Mara repairs it.
+    if (actionHeld && overSea && plane.y < 26 && plane.speed * EL.KT > 45 && EL.partEffects(plane.parts).waterOk) {
       m.scoopFill = Math.min(1, m.scoopFill + dt * 0.34 * profile.scoopRate);
       if (m.scoopFill >= 1) events.push('scooped');
     }

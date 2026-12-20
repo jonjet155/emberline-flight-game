@@ -9,6 +9,8 @@ EL.newPlane = function (profile) {
   return {
     x: 0, y: 320, z: 1500, heading: 0, pitch: 0, roll: 0,
     speed: 52, throttle: 0.62, fuel: profile.fuelCap, hull: 100,
+    // Per-part condition % (story-systems.js): float, engine, hull, gear.
+    parts: { float: 100, engine: 100, hull: 100, gear: 100 },
     gear: false, flap: 0, vspeed: 0, stalled: false, onGround: false,
     windX: 0, windZ: 0, gust: 0,
   };
@@ -27,11 +29,15 @@ EL.stepPlane = function (p, profile, input, env, dt) {
   p.stalled = p.speed < stallMs && !p.onGround;
   if (p.stalled) p.pitch = EL.lerp(p.pitch, -0.38, dt * 1.6); // nose drops
   var turnRate = Math.tan(EL.clamp(p.roll, -1.1, 1.1)) * 9.81 / Math.max(18, p.speed) * profile.turn;
-  p.heading = EL.wrapAngle(p.heading + turnRate * dt);
+  // Per-part damage is felt, not just shown: a bent float pulls the nose
+  // left, a hurt engine makes less thrust, bent gear drags.
+  var fx = EL.partEffects(p.parts);
+  p.heading = EL.wrapAngle(p.heading + turnRate * dt + (p.onGround ? 0 : fx.pull * dt));
 
   // Energy: engine thrust vs drag (gear and flap cost speed) vs gravity.
-  var thrust = p.throttle * 26 * profile.thrust;
-  var drag = 0.0038 * p.speed * p.speed + (p.gear ? 2.6 : 0) + p.flap * 3.4;
+  var thrust = p.throttle * 26 * profile.thrust * fx.thrustFactor;
+  var drag = 0.0038 * p.speed * p.speed + (p.gear ? 2.6 : 0) + p.flap * 3.4
+           + fx.gearDrag * (p.gear ? 1 : 0.3);
   var accel = thrust - drag - Math.sin(p.pitch) * 9.81;
   p.speed = EL.clamp(p.speed + accel * dt, 0, 118);
   if (p.fuel <= 0) { p.throttle = 0; }
@@ -61,20 +67,22 @@ EL.stepPlane = function (p, profile, input, env, dt) {
   if (p.y <= floorY) {
     var sink = -p.vspeed;
     var overStrip = EL.onRunway(p.x, p.z) && ground > 4;
-    if (p.gear && overStrip && sink < 5.2 && p.speed * EL.KT < 105) {
+    // Bent gear takes less sink before the arrival turns into damage.
+    if (p.gear && overStrip && sink < fx.gearSinkLimit && p.speed * EL.KT < 105) {
       p.y = floorY; p.onGround = true; p.pitch = EL.lerp(p.pitch, 0, dt * 6);
       p.speed = Math.max(0, p.speed - dt * (4 + p.throttle * -6));
       if (p.throttle > 0.55) p.speed += dt * 9; // touch-and-go power
       p.vspeed = 0;
       return { landed: true, sink: sink, centre: Math.abs(p.x - EL.RUNWAY.x) };
     }
-    if (ground <= 0.5 && p.speed < 30 && sink < 3) {
-      // A slow ditching on the sea: survivable, sortie over.
+    if (ground <= 0.5 && p.speed < 30 && sink < 3 && fx.waterOk) {
+      // A slow ditching on the sea: survivable, sortie over. A float under
+      // 45% cannot take the water at all — that arrival is a crash instead.
       p.y = floorY; p.onGround = true; p.speed = Math.max(0, p.speed - dt * 12);
       return { ditched: true, sink: sink };
     }
     var hit = (sink * 4.2 + Math.max(0, p.speed * EL.KT - 70) * 0.35 + (p.gear ? 0 : 14)) * profile.resist;
-    p.hull = Math.max(0, p.hull - hit);
+    EL.damageParts(p, hit, ground <= 0.5);
     p.y = floorY + 6; p.pitch = Math.abs(p.pitch) * 0.4 + 0.12;
     p.speed *= 0.72;
     return { crashed: true, damage: hit, sink: sink };

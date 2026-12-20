@@ -94,3 +94,44 @@ EL.drawSky = function (ctx, cam, palette, timeOfDay, t) {
     ctx.beginPath(); ctx.moveTo(q.x - len, q.y); ctx.lineTo(q.x + len, q.y); ctx.stroke();
   }
 };
+
+// Two weather phases of the same front, keyed to the story clock: rain bands
+// and gust streaks while it is still offshore, then the ash wall itself —
+// a dark front filling one side of the sky with drifting ash — at landfall.
+EL.drawFrontWall = function (ctx, w, h, story, t) {
+  var phase = EL.frontPhase(story);
+  if (phase.ash <= 0) return;
+  var wallX = w * (1.04 - phase.ash * 0.27);
+  var g = ctx.createLinearGradient(wallX - 260, 0, w, 0);
+  g.addColorStop(0, 'rgba(52,48,52,0)');
+  g.addColorStop(0.55, 'rgba(52,48,52,' + (0.38 * phase.ash) + ')');
+  g.addColorStop(1, 'rgba(38,34,40,' + (0.82 * phase.ash) + ')');
+  ctx.fillStyle = g; ctx.fillRect(wallX - 260, 0, w - wallX + 260, h);
+  // Billowing ash heads along the front edge.
+  for (var i = 0; i < 12; i++) {
+    var bx = wallX + EL.hash2(i, 41) * 190 - 30;
+    var by = EL.hash2(i, 43) * h * 0.62;
+    var br = 46 + EL.hash2(i, 47) * 95;
+    ctx.fillStyle = 'rgba(58,52,58,' + (0.26 + EL.hash2(i, 53) * 0.24) * phase.ash + ')';
+    ctx.beginPath(); ctx.ellipse(bx, by, br, br * 0.62, 0, 0, 7); ctx.fill();
+  }
+  // Ember flecks in the ash.
+  ctx.fillStyle = 'rgba(255,140,60,0.85)';
+  for (var e = 0; e < 26; e++) {
+    var ex = wallX + ((EL.hash2(e, 61) * 420 + t * 55) % 460);
+    var ey = (EL.hash2(e, 67) * h + Math.sin(t * 2 + e) * 14 + h) % h;
+    ctx.fillRect(ex, ey, 3, 3);
+  }
+};
+EL.drawRain = function (ctx, w, h, story, t) {
+  var phase = EL.frontPhase(story);
+  if (phase.rain <= 0.05) return;
+  ctx.strokeStyle = 'rgba(200,228,248,' + (0.42 * phase.rain) + ')';
+  ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  var slant = 9 + phase.gust * 1.6;
+  for (var i = 0; i < 130; i++) {
+    var rx = (EL.hash2(i, 71) * (w + 160) + t * (140 + phase.gust * 26)) % (w + 160) - 80;
+    var ry = (EL.hash2(i, 73) * h + t * 620) % h;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - slant, ry + 24); ctx.stroke();
+  }
+};

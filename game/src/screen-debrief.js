@@ -38,7 +38,7 @@ EL.drawDebrief = function (ctx, w, h, result) {
 
 EL.drawPause = function (ctx, w, h, muted) {
   ctx.fillStyle = 'rgba(6,12,20,0.55)'; ctx.fillRect(0, 0, w, h);
-  var cardW = 640, cardH = 520, x = w / 2 - cardW / 2, y = h / 2 - cardH / 2;
+  var cardW = 640, cardH = 556, x = w / 2 - cardW / 2, y = h / 2 - cardH / 2;
   ctx.fillStyle = 'rgba(14,24,36,0.95)';
   ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 18); ctx.fill();
   ctx.strokeStyle = '#57c7e8'; ctx.lineWidth = 3; ctx.stroke();
@@ -53,11 +53,13 @@ EL.drawPause = function (ctx, w, h, muted) {
     ['G', 'Landing gear'],
     ['Space', 'Mission action: drop · scoop · winch'],
     ['C', 'Chase ⇄ cockpit camera'],
+    ['1 / 2', 'Priced calls: bingo fuel · go-around'],
+    ['D / P · 1-3', 'Map divert / push · turnaround pick-1-of-3'],
     ['P / Esc', 'Pause'], ['R', 'Restart stage'],
     ['M', 'Sound ' + (muted ? 'off' : 'on')],
   ];
   rows.forEach(function (row, i) {
-    var ry = y + 112 + i * 36;
+    var ry = y + 104 + i * 34;
     ctx.font = '800 20px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#ffd94d';
     ctx.fillText(row[0], x + 250, ry);
     ctx.font = '600 20px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#dcebf5';

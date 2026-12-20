@@ -5,7 +5,7 @@ window.EL = window.EL || {};
 
 EL.freshSave = function () {
   return {
-    credits: 350, unlocked: 1, grades: {}, owned: {},
+    credits: 350, unlocked: 1, grades: {}, owned: {}, story: null,
     stats: { stages: 0, rings: 0, drops: 0, fires: 0, rescues: 0, formationSec: 0,
              sLandings: 0, sorties: 0, creditsEarned: 0, refitsOwned: 0, cleanSorties: 0 },
   };

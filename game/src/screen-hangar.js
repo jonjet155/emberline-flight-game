@@ -3,7 +3,7 @@
 'use strict';
 window.EL = window.EL || {};
 
-EL.drawHangar = function (ctx, w, h, save, selected, t) {
+EL.drawHangar = function (ctx, w, h, save, selected, t, story) {
   var bg = ctx.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#2b3542'); bg.addColorStop(0.72, '#1d242e'); bg.addColorStop(1, '#141a21');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
@@ -24,13 +24,18 @@ EL.drawHangar = function (ctx, w, h, save, selected, t) {
   ctx.fillText('EMBER CAY HANGAR', 34, 52);
   ctx.font = '700 20px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
   ctx.fillText('18 refits · every tier changes how she flies', 36, 88);
+  if (story) {
+    EL.drawFrontClock(ctx, w / 2, 14, story);
+    ctx.textAlign = 'left'; ctx.font = 'italic 600 15.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('Mara Voss: “Fit it fast, love — the front is not waiting.”', 36, 112);
+  }
   ctx.textAlign = 'right'; ctx.font = '900 28px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
   ctx.fillText('⛁ ' + save.credits + ' credits', w - 34, 52);
   ctx.font = '600 17px system-ui, sans-serif'; ctx.fillStyle = '#b9d4e6';
   ctx.fillText('Click a card to buy · Esc / H back to map', w - 34, 84);
 
   // Category columns, tier rows.
-  var gridX = 34, gridY = 112, colW = (w - 68 - 5 * 12) / 6, rowH = 132;
+  var gridX = 34, gridY = story ? 130 : 112, colW = (w - 68 - 5 * 12) / 6, rowH = 132;
   var cards = [];
   EL.REFIT_CATS.forEach(function (cat, ci) {
     ctx.font = '800 18px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#9fc3da';

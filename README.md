@@ -31,6 +31,20 @@ centreline decide your S/A/B/C grade).
   drop, wind and gusts, fuel burn, gear and flap drag, hull damage from hard
   arrivals, chase and cockpit cameras (C), pause, restart, synthesized
   WebAudio engine/wind/chimes (starts on first input, M mutes).
+- **One story thread**: EMBER 07 flies against a single ash-front countdown
+  off Mount Ashen, shown on the cover, cockpit, campaign map and turnaround.
+  Damage is per part — float, engine, hull, gear — and every part bites in
+  the physics (a bent float pulls left and under 45% cannot take the water,
+  a hurt engine loses thrust, bent gear lowers the sink it can take).
+  Priced calls interrupt the flying: bingo fuel (1 straight in vs 2 press
+  on, priced in kg and front minutes), go-around vs land-now on final, and
+  on the map the front closes Vesper Isle so D diverts via Lantern Reef
+  against a fuel-planner margin while P pushes through gust +9 for ×1.3
+  reward. Between sorties the turnaround offers pick-1-of-3 — refuel,
+  repair, refit — each paying minutes off the same clock, with Mara Voss
+  (chief mechanic) and Tamsin Cole (Ashen Tower) on the radio, checklist
+  goals ticking off in flight, and a STEADY / SMOOTH / ON RAILS feel
+  multiplier for clean flying.
 - **Software-3D canvas world, no libraries**: painter's-algorithm
   heightfield islands, smoking volcano with lava crater, sparkling sea,
   beaches, pine forests, a striped runway with edge lights and hangar,
@@ -51,7 +65,11 @@ centreline decide your S/A/B/C grade).
 | F | Flaps (up · half · full) |
 | G | Landing gear |
 | C | Chase ⇄ cockpit camera |
+| 1 / 2 | Answer a priced call (bingo fuel · go-around) |
+| D / P | On the map: divert via Lantern Reef / push the gust front |
+| 1 / 2 / 3 | On the turnaround: pick the one job (refuel · repair · refit) |
 | H | Hangar (from the map) |
+| T | Turnaround (from the map) |
 | P / Esc | Pause and help |
 | R | Restart sortie |
 | M | Mute |
@@ -67,7 +85,7 @@ cd game && python3 -m http.server 8080
 ```
 
 Screenshot staging for the hand-in renders real scenes from the game code:
-`?shot=cover`, `?shot=cockpit`, `?shot=map`, `?shot=hangar`.
+`?shot=cover`, `?shot=cockpit`, `?shot=map`, `?shot=turnaround` (plus `?shot=hangar`).
 
 Hand-in: `node main.ts` copies `game/` and `screenshots/` to
 `MAKEFUN_OUTPUT_DIR` (or `/output`) and writes `dossier.json` via the
@@ -79,8 +97,10 @@ One job per file under `game/src/`: `campaign-data.js` (10 sorties, 20
 stages), `refits.js` (18), `feats.js` (20), `save-game.js`,
 `synth-audio.js`, `input-controls.js`, `flight-physics.js`,
 `terrain-world.js` (heightfield + projector), `mission-logic.js`,
+`story-systems.js` (front clock, part damage, priced decisions, turnaround),
 `render-sky.js`, `render-terrain.js`, `render-aircraft.js`, `render-hud.js`,
-`screen-campaign-map.js`, `screen-hangar.js`, `screen-debrief.js`,
-`game-main.js`.
+`screen-campaign-map.js`, `screen-hangar.js`, `screen-turnaround.js`,
+`screen-debrief.js`, `game-main.js`. Logic harness:
+`node tests/story-systems.test.mjs`.
 
 MIT licensed. An original game: names, coast, art and sounds are its own.
