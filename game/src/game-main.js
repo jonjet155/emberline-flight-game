@@ -16,7 +16,7 @@ window.EL = window.EL || {};
   var screen = 'map';           // map | hangar | fly | debrief | pause
   var selectedSortie = Math.min(save.unlocked, 10);
   var hangarSel = 0;
-  var mapNodes = [], hangarCards = [];
+  var mapNodes = [], mapButtons = [], hangarCards = [];
   var plane = null, mission = null, profile = EL.refitProfile(save.owned);
   var cockpit = false, banner = null, debrief = null, debriefNext = null;
   var stageTime = 0, sortieHullStart = 100, spray = [];
@@ -52,16 +52,42 @@ window.EL = window.EL || {};
     stageTime = 0;
   }
 
-  function startSortie(n) {
+  // mode: 'divert' | 'push' when a storm front closes the field, else
+  // null for a direct flight. A closed field refuses a direct start,
+  // and a divert refuses when the fuel planner margin is negative.
+  function startSortie(n, mode) {
     var sortie = EL.SORTIES[n - 1];
+    profile = EL.refitProfile(save.owned);
+    var plan = EL.divertPlan(save, sortie, profile);
+    if (plan && mode !== 'divert' && mode !== 'push') return false;
+    if (plan && mode === 'divert' && !plan.enough) return false;
     mission = EL.buildMission(sortie);
     mission.cratesLeft = profile.crates;
+    mission.route = plan ? mode : null;
+    mission.windBonus = plan && mode === 'push' ? plan.pushWind : 0;
+    mission.rewardMult = plan && mode === 'push' ? plan.pushRewardMult : 1;
     spawnForSortie(sortie, 1);
     mission.cratesLeft = profile.crates;
     cockpit = false;
     screen = 'fly';
-    showBanner('SORTIE ' + n + ' · ' + sortie.name.toUpperCase(), 'Stage 1 — ' + sortie.goal, 4);
+    if (plan && mode === 'divert') {
+      // Start over the reef lagoon with the home->lagoon leg burned off,
+      // headed for the closed field: the planner numbers are the flight.
+      var dest = plan.closed;
+      plane.x = plan.alternate.x; plane.z = plan.alternate.z + 650;
+      plane.y = 330; plane.speed = 54;
+      plane.heading = Math.atan2(dest.x - plane.x, -(dest.z - plane.z));
+      plane.fuel = profile.fuelCap - plan.legFuel;
+      showBanner('DIVERT VIA ' + plan.alternate.name.toUpperCase(),
+        plan.closed.name + ' field closed · fuel margin +' + plan.margin + ' · Stage 1 — ' + sortie.goal, 4.5);
+    } else if (plan && mode === 'push') {
+      showBanner('PUSHING THE FRONT · ' + sortie.name.toUpperCase(),
+        'Gusts +' + plan.pushWind + ' m/s · reward +30% · Stage 1 — ' + sortie.goal, 4.5);
+    } else {
+      showBanner('SORTIE ' + n + ' · ' + sortie.name.toUpperCase(), 'Stage 1 — ' + sortie.goal, 4);
+    }
     EL.audio.chime([659, 880], 0.1);
+    return true;
   }
 
   function finishStage1() {
@@ -105,20 +131,24 @@ window.EL = window.EL || {};
     save.stats.stages++;
     if (grade === 'S') save.stats.sLandings++;
     var mult = { S: 1.6, A: 1.3, B: 1.1, C: 0.9 }[grade];
-    var earned = Math.round(sortie.reward * mult + Math.min(100, mission.accuracy / Math.max(1, mission.need)) * 1.2);
+    var earned = Math.round((sortie.reward * mult + Math.min(100, mission.accuracy / Math.max(1, mission.need)) * 1.2)
+      * (mission.rewardMult || 1));
     save.credits += earned; save.stats.creditsEarned += earned;
     EL.storeSave(save);
     EL.audio.fanfare();
+    var lines = [
+      ['Touchdown speed', Math.round(plane.speed * EL.KT) + ' kt'],
+      ['Sink rate', landing.sink.toFixed(1) + ' m/s'],
+      ['Centreline', landing.centre.toFixed(1) + ' m off'],
+      ['Stage time', fmtTime(stageTime)],
+      ['Fuel remaining', Math.round(plane.fuel) + ' / ' + profile.fuelCap],
+      ['Hull', Math.round(plane.hull) + '%'],
+    ];
+    if (mission.route === 'divert') lines.push(['Route', 'Diverted around the front']);
+    if (mission.route === 'push') lines.push(['Route', 'Pushed through the front (+30%)']);
     debrief = {
       title: 'SORTIE ' + sortie.n + ' COMPLETE', grade: grade,
-      lines: [
-        ['Touchdown speed', Math.round(plane.speed * EL.KT) + ' kt'],
-        ['Sink rate', landing.sink.toFixed(1) + ' m/s'],
-        ['Centreline', landing.centre.toFixed(1) + ' m off'],
-        ['Stage time', fmtTime(stageTime)],
-        ['Fuel remaining', Math.round(plane.fuel) + ' / ' + profile.fuelCap],
-        ['Hull', Math.round(plane.hull) + '%'],
-      ],
+      lines: lines,
       credits: earned,
       note: sortie.n < 10 ? 'Enter — campaign map (sortie ' + (sortie.n + 1) + ' unlocked)' : 'Enter — the whole Ashen Coast is yours, pilot!',
     };
@@ -169,7 +199,7 @@ window.EL = window.EL || {};
     var rollIn = inp.axis(['a', 'arrowleft'], ['d', 'arrowright'], inp.mouseX);
     var throttleDelta = (inp.down('shift') ? 0.55 : 0) - (inp.down('control') ? 0.55 : 0);
     var sortie = mission.sortie;
-    var env = { wind: sortie.wind, windDir: 1.1 + sortie.n * 0.35, time: clock };
+    var env = { wind: sortie.wind + (mission.windBonus || 0), windDir: 1.1 + sortie.n * 0.35, time: clock };
     var contact = EL.stepPlane(plane, profile, { pitch: pitchIn, roll: rollIn, throttleDelta: throttleDelta }, env, dt);
     var events = [];
     EL.stepMission(mission, plane, profile, inp.down(' '), inp.taps.indexOf(' ') >= 0, dt, events);
@@ -196,8 +226,13 @@ window.EL = window.EL || {};
   function handleTaps(taps) {
     taps.forEach(function (k) {
       if (screen === 'map') {
-        if (k === 'arrowright' || k === 'd') selectedSortie = Math.min(10, selectedSortie + 1);
+        if (k === 'arrowright') selectedSortie = Math.min(10, selectedSortie + 1);
         if (k === 'arrowleft' || k === 'a') selectedSortie = Math.max(1, selectedSortie - 1);
+        // A front-closed field has no direct flight: D diverts (fuel
+        // permitting), P pushes. Enter only flies an open field.
+        var selPlan = EL.divertPlan(save, EL.SORTIES[selectedSortie - 1], EL.refitProfile(save.owned));
+        if (k === 'd' && selPlan) startSortie(selectedSortie, 'divert');
+        if (k === 'p' && selPlan) startSortie(selectedSortie, 'push');
         if (k === 'enter' && selectedSortie <= save.unlocked) startSortie(selectedSortie);
         if (k === 'h') screen = 'hangar';
       } else if (screen === 'hangar') {
@@ -222,8 +257,17 @@ window.EL = window.EL || {};
     });
     var click = EL.input.takeClick();
     if (click && screen === 'map') {
-      mapNodes.forEach(function (node) {
+      var hitButton = false;
+      mapButtons.forEach(function (btn) {
+        if (click.x >= btn.x && click.x <= btn.x + btn.w && click.y >= btn.y && click.y <= btn.y + btn.h) {
+          hitButton = true;
+          startSortie(selectedSortie, btn.mode);
+        }
+      });
+      if (!hitButton) mapNodes.forEach(function (node) {
         if (EL.dist2d(click.x, click.y, node.x, node.y) < node.r + 8) {
+          // Second click flies an open field; a closed field only
+          // selects, its DIVERT / PUSH buttons make the call.
           if (selectedSortie === node.sortie && node.sortie <= save.unlocked) startSortie(node.sortie);
           selectedSortie = node.sortie;
         }
@@ -325,7 +369,9 @@ window.EL = window.EL || {};
       cockpit = true; screen = 'fly';
       showBanner('SORTIE 7 · VESPER NIGHT MAIL', 'Stage 2 — night landing on the runway lights', 999);
     } else if (name === 'map') {
-      selectedSortie = 6; screen = 'map';
+      // Frontier sortie 7: the front closes Vesper Isle field, the
+      // divert route and fuel margin are the decision on show.
+      selectedSortie = 7; screen = 'map';
     } else if (name === 'hangar') {
       hangarSel = 2; screen = 'hangar';
     }
@@ -342,7 +388,10 @@ window.EL = window.EL || {};
     if (screen !== 'fly') EL.audio.update(0, 0, false);
 
     ctx.textBaseline = 'middle';
-    if (screen === 'map') mapNodes = EL.drawCampaignMap(ctx, W, H, save, selectedSortie, clock);
+    if (screen === 'map') {
+      var mapUi = EL.drawCampaignMap(ctx, W, H, save, selectedSortie, clock);
+      mapNodes = mapUi.nodes; mapButtons = mapUi.buttons;
+    }
     else if (screen === 'hangar') hangarCards = EL.drawHangar(ctx, W, H, save, hangarSel, clock);
     else {
       drawFlight();

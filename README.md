@@ -27,6 +27,12 @@ centreline decide your S/A/B/C grade).
   (locked / cleared / best grade per node), a debrief after every stage
   (time, fuel, hull, accuracy, credits, grade), and progress saved in
   `localStorage`.
+- **Storm-front divert decision**: a front closes the next sortie's field
+  on the campaign map — no direct flight. Divert around it via the
+  nearest reef lagoon (the fuel planner shows route km, fuel needed vs
+  tank, and the margin; a negative margin cannot fly until a bigger
+  tank is fitted, and the home→lagoon leg is burned before you start),
+  or push through the front for +9 m/s of gusting wind and +30% reward.
 - **Flight model**: throttle, pitch/roll with banked turns, stall with nose
   drop, wind and gusts, fuel burn, gear and flap drag, hull damage from hard
   arrivals, chase and cockpit cameras (C), pause, restart, synthesized
@@ -52,7 +58,8 @@ centreline decide your S/A/B/C grade).
 | G | Landing gear |
 | C | Chase ⇄ cockpit camera |
 | H | Hangar (from the map) |
-| P / Esc | Pause and help |
+| D / P (map) | Divert via the reef lagoon / push through the front, when a front closes the field |
+| P / Esc | Pause and help (in flight) |
 | R | Restart sortie |
 | M | Mute |
 

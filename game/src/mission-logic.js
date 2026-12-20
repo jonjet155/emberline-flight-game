@@ -1,5 +1,8 @@
-// Stage objectives for all ten sortie types, plus the graded return landing
-// that closes every sortie. The renderer reads mission.markers each frame.
+// Stage objectives for all ten sortie types, the graded return landing
+// that closes every sortie, and the storm-front divert decision: a front
+// closes the frontier sortie's field, so the pilot either diverts via a
+// reef lagoon (longer route, fuel-checked) or pushes through the front
+// (gusting wind, +30% reward). The renderer reads mission.markers.
 'use strict';
 window.EL = window.EL || {};
 
@@ -136,4 +139,62 @@ EL.stepMission = function (m, plane, profile, actionHeld, actionTapped, dt, even
       if (m.progress >= m.need) { m.done = true; events.push('stage1'); }
     }
   }
+};
+
+// --- Storm-front divert decision -------------------------------------------
+// A front sits over the frontier sortie's field (the next uncleared sortie):
+// that field is CLOSED, so a direct flight cannot be selected. The pilot
+// chooses on the campaign map:
+//   DIVERT — skirt the front via the nearest reef lagoon. The route is
+//     longer, so the fuel planner checks the whole triangle (home ->
+//     lagoon -> field -> home) against the tank the refits give; if the
+//     margin is negative the divert cannot be flown until a bigger tank
+//     is fitted. In flight the plane starts over the lagoon with the
+//     home->lagoon leg's fuel already burned.
+//   PUSH — punch through the front: +9 m/s of gusting wind for the whole
+//     sortie, +30% reward on completion.
+// Clearing the sortie moves the front to the next field; replays of
+// cleared sorties fly direct with no front.
+
+// Economical cruise burn from flight-physics.js: 0.16 + 0.85*throttle
+// per second; at throttle 0.5 and ~53 m/s that is ~11 fuel per km.
+EL.FUEL_PER_KM = 11;
+EL.PUSH_WIND = 9;          // extra gusting wind when pushing the front
+EL.PUSH_REWARD_MULT = 1.3; // reward bonus for pushing
+
+// The front closing this sortie's field, or null when the field is open.
+// The divert alternate is the nearest reef lagoon (seaplane water) that
+// is not the closed field itself.
+EL.frontFor = function (save, sortie) {
+  if (!sortie || sortie.n !== save.unlocked || save.grades[sortie.n]) return null;
+  var dest = EL.ISLANDS[sortie.island], alt = null, best = Infinity;
+  EL.ISLANDS.forEach(function (isle) {
+    if (isle.kind !== 'reef' || isle === dest) return;
+    var d = EL.dist2d(isle.x, isle.z, dest.x, dest.z);
+    if (d < best) { best = d; alt = isle; }
+  });
+  return { closed: dest, alternate: alt };
+};
+
+// Full fuel plan for the divert triangle, or null when no front applies.
+// margin >= 0 means the tank (with owned fuel refits) covers the divert.
+EL.divertPlan = function (save, sortie, profile) {
+  var front = EL.frontFor(save, sortie);
+  if (!front) return null;
+  var dest = front.closed, alt = front.alternate;
+  var homeToAlt = EL.dist2d(0, 0, alt.x, alt.z) / 1000;
+  var altToDest = EL.dist2d(alt.x, alt.z, dest.x, dest.z) / 1000;
+  var destToHome = EL.dist2d(dest.x, dest.z, 0, 0) / 1000;
+  var divertKm = homeToAlt + altToDest + destToHome;
+  var fuelNeed = Math.round(divertKm * EL.FUEL_PER_KM);
+  return {
+    closed: dest, alternate: alt,
+    directKm: destToHome * 2, divertKm: divertKm,
+    homeToAltKm: homeToAlt, altToDestKm: altToDest,
+    legFuel: Math.round(homeToAlt * EL.FUEL_PER_KM),
+    fuelNeed: fuelNeed, fuelCap: profile.fuelCap,
+    margin: profile.fuelCap - fuelNeed,
+    enough: profile.fuelCap >= fuelNeed,
+    pushWind: EL.PUSH_WIND, pushRewardMult: EL.PUSH_REWARD_MULT,
+  };
 };
