@@ -362,9 +362,13 @@ window.EL = window.EL || {};
 
   function drawFlight() {
     var sortie = mission.sortie;
-    var palette = EL.PALETTES[sortie.time] || EL.PALETTES.day;
+    // Cockpit on final keeps last light on the horizon even on the night
+    // sortie: the window stays a living scene (rain, coast, sea, sunset),
+    // never a dark void behind the gauges.
+    var timeOfDay = cockpit && sortie.time === 'night' ? 'dusk' : sortie.time;
+    var palette = EL.PALETTES[timeOfDay] || EL.PALETTES.day;
     var cam = makeFlightCamera();
-    EL.drawSky(ctx, cam, palette, sortie.time, clock);
+    EL.drawSky(ctx, cam, palette, timeOfDay, clock);
     EL.drawFrontWall(ctx, W, H, story, clock);
     EL.drawTerrain(ctx, cam, palette, clock);
     EL.drawMissionObjects(ctx, cam, mission, clock);
@@ -380,9 +384,13 @@ window.EL = window.EL || {};
       ctx.fillStyle = 'rgba(190,230,250,0.75)';
       ctx.beginPath(); ctx.arc(q.x, q.y, Math.max(1.5, 700 / q.depth), 0, 7); ctx.fill();
     });
-    if (cockpit) EL.drawCockpit(ctx, W, H, plane, profile, clock);
-    else EL.drawChasePlane(ctx, W * 0.42, H * 0.62, Math.min(W, H) * 0.28, plane, clock);
-    EL.drawRain(ctx, W, H, story, clock);
+    if (cockpit) {
+      EL.drawRain(ctx, W, H, story, clock); // rain on the glass, under the frame
+      EL.drawCockpit(ctx, W, H, plane, profile, clock);
+    } else {
+      EL.drawChasePlane(ctx, W * 0.42, H * 0.56, Math.min(W, H) * 0.29, plane, clock);
+      EL.drawRain(ctx, W, H, story, clock);
+    }
     EL.drawHud(ctx, cam, plane, profile, mission, save, banner, clock, cockpit, story);
   }
 
@@ -430,8 +438,8 @@ window.EL = window.EL || {};
       mission = EL.buildMission(EL.SORTIES[6]);
       mission.stage = 2; mission.ringIdx = 5; mission.progress = 5;
       plane = EL.newPlane(profile);
-      plane.x = 6; plane.y = 138; plane.z = 1280; plane.heading = 0.012;
-      plane.pitch = -0.055; plane.roll = 0.03; plane.speed = 35; plane.throttle = 0.46;
+      plane.x = 6; plane.y = 155; plane.z = 1080; plane.heading = 0.012;
+      plane.pitch = 0.03; plane.roll = 0.03; plane.speed = 35; plane.throttle = 0.46; // flare, still sinking
       plane.gear = true; plane.flap = 1; plane.fuel = 64;
       EL.syncPlaneParts(plane, story);
       plane.vspeed = -2.4;

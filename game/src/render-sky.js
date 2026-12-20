@@ -60,6 +60,21 @@ EL.drawSky = function (ctx, cam, palette, timeOfDay, t) {
     ctx.fillStyle = palette.sun; ctx.beginPath(); ctx.arc(sunX, sunY, timeOfDay === 'night' ? 21 : 27, 0, 7); ctx.fill();
     if (timeOfDay === 'night') { ctx.fillStyle = palette.mid; ctx.beginPath(); ctx.arc(sunX + 11, sunY - 6, 18, 0, 7); ctx.fill(); }
   }
+  // Layered island ridges on the horizon at dawn/dusk: two silhouette
+  // ranges parallaxing with heading, so the window never reads as empty.
+  if (timeOfDay === 'dusk' || timeOfDay === 'dawn') {
+    [[0.16, 'rgba(84,62,88,0.55)', 46, 1.7], [0.30, 'rgba(52,58,66,0.75)', 30, 2.9]].forEach(function (ridge) {
+      ctx.fillStyle = ridge[1];
+      ctx.beginPath(); ctx.moveTo(0, horizon + 4);
+      for (var rx = 0; rx <= w; rx += 32) {
+        var ph = rx / w * ridge[3] * Math.PI + cam.heading * 2.2 + ridge[0] * 9;
+        var peak = Math.pow(Math.abs(Math.sin(ph)), 1.6) * ridge[2] +
+                   Math.sin(ph * 3.1) * ridge[2] * 0.22;
+        ctx.lineTo(rx, horizon + 4 - Math.max(0, peak));
+      }
+      ctx.lineTo(w, horizon + 4); ctx.closePath(); ctx.fill();
+    });
+  }
   // Drifting cloud banks, projected so they parallax with the flight.
   for (var c = 0; c < 26; c++) {
     var cx = (EL.hash2(c, 31) - 0.5) * 9000 + Math.sin(t * 0.01 + c) * 60;

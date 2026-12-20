@@ -54,19 +54,6 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
     if (Math.sin(t * 9) > -0.3) ctx.fillText('⚠ STALL', w / 2, h * 0.24);
   }
 
-  // Bottom-left: throttle / fuel / hull bars (the cockpit gauges cover these).
-  var bx = 18, by = h - 128, bw = 230;
-  if (!cockpit) {
-  hudPanel(ctx, bx - 8, by - 14, bw + 16, 128);
-  bar(ctx, bx, by, bw, 'THROTTLE', plane.throttle, '#ffb347', Math.round(plane.throttle * 100) + '%');
-  bar(ctx, bx, by + 38, bw, 'FUEL', plane.fuel / profile.fuelCap, plane.fuel / profile.fuelCap < 0.2 ? '#ff5147' : '#57c7e8',
-      Math.round(plane.fuel) + ' / ' + profile.fuelCap);
-  bar(ctx, bx, by + 76, bw, 'HULL', plane.hull / 100, plane.hull < 35 ? '#ff5147' : '#7dd87d', Math.round(plane.hull) + '%');
-  ctx.font = '700 17px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#dcebf5';
-  ctx.fillText((plane.gear ? 'GEAR ▼' : 'GEAR ▲') + '   FLAP ' + ['UP', '½', 'FULL'][plane.flap] +
-               '   ' + (plane.vspeed >= 0 ? '▲' : '▼') + ' ' + Math.abs(Math.round(plane.vspeed * 196.85)) + ' fpm', bx, by + 112);
-  }
-
   // Objective panel top-left: aircraft, sortie, goal, and the checklist
   // goals with the ones already earned ticked off.
   var checklist = story ? story.checklist : [];
@@ -116,9 +103,10 @@ EL.drawHud = function (ctx, cam, plane, profile, mission, save, banner, t, cockp
     }
   }
   if (story) {
-    if (cockpit) { drawPartChips(ctx, w, h, plane, story); drawLandingCheck(ctx, plane, story); }
-    else { drawInstrumentStrip(ctx, w, h, plane, mission, story); drawCampaignPlate(ctx, w, h, save, plane); }
-    if (story.decision) drawDecisionCard(ctx, w, h, story.decision);
+    if (cockpit) { drawPartChips(ctx, w, h, plane, story); drawLandingCheck(ctx, plane, story);
+      if (mission.stage === 2) drawFinalApproach(ctx, w, plane, mission, story); }
+    else { drawInstrumentStrip(ctx, w, h, plane, mission, story, profile); drawCampaignPlate(ctx, w, h, save, plane); }
+    if (story.decision) drawDecisionCard(ctx, w, h, story.decision, cockpit);
   }
 };
 
@@ -146,24 +134,24 @@ EL.drawFrontClock = drawFrontClock;
 function drawCampaignPlate(ctx, w, h, save, plane) {
   var score = save.stats.creditsEarned * 25 + save.stats.rings * 100 + save.stats.sLandings * 1000;
   var refits = Object.keys(save.owned).filter(function (k) { return save.owned[k]; }).length;
-  var x = w - 252, y = h - 238;
-  hudPanel(ctx, x, y, 234, 104);
+  var x = w - 252, y = h - 280;
+  hudPanel(ctx, x, y, 234, 62);
   ctx.textAlign = 'left';
-  ctx.font = '800 15px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
-  ctx.fillText('SCORE', x + 16, y + 24);
-  ctx.font = '900 30px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-  ctx.fillText(score.toLocaleString('en-US'), x + 16, y + 54);
+  ctx.font = '800 14px system-ui, sans-serif'; ctx.fillStyle = '#9fc3da';
+  ctx.fillText('SCORE', x + 16, y + 20);
+  ctx.font = '900 27px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText(score.toLocaleString('en-US'), x + 76, y + 21);
   ctx.font = '800 16.5px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
-  ctx.fillText('★ Feats ' + EL.featsDone(save) + '/20 · Refits ' + refits + '/18', x + 16, y + 84);
+  ctx.fillText('★ Feats ' + EL.featsDone(save) + '/20 · Refits ' + refits + '/18', x + 16, y + 47);
   if (Math.abs(plane.roll) > 0.2) {
     var bank = Math.round(Math.abs(plane.roll) * 180 / Math.PI);
     var bTxt = 'CLEAN TURN · ' + bank + '° BANK';
     ctx.font = '900 18px system-ui, sans-serif';
     var bW = ctx.measureText(bTxt).width + 32;
     ctx.fillStyle = 'rgba(7,13,21,0.85)';
-    ctx.beginPath(); ctx.roundRect(18, h - 238, bW, 38, 11); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(18, h - 280, bW, 38, 11); ctx.fill();
     ctx.strokeStyle = 'rgba(125,216,125,0.6)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#7dd87d'; ctx.fillText(bTxt, 34, h - 218);
+    ctx.fillStyle = '#7dd87d'; ctx.fillText(bTxt, 34, h - 260);
   }
 }
 
@@ -189,33 +177,33 @@ function drawLandingCheck(ctx, plane, story) {
 
 function partColour(v) { return v < 45 ? '#ff5147' : v < 70 ? '#ffb347' : v < 85 ? '#ffd94d' : '#7dd87d'; }
 
-// Dense instrument strip along the bottom in chase view: per-part damage
-// with its consequence, feel multiplier, gust and bingo margin, radio above.
-function drawInstrumentStrip(ctx, w, h, plane, mission, story) {
+// Cover bottom: the lit cockpit instrument strip (gauges read live state),
+// with the per-part damage / gust / bingo chips and the radio line in a
+// tidy row directly above it, clear of the banked aircraft.
+function drawInstrumentStrip(ctx, w, h, plane, mission, story, profile) {
   var fx = EL.partEffects(plane.parts);
   var feel = EL.feelTier(story.feelChain);
   var phase = EL.frontPhase(story);
   var bingoMargin = Math.round(plane.fuel) - EL.legBurnKg(EL.dist2d(plane.x, plane.z, 0, 0)) - 8 - EL.RESERVE_KG;
   var cells = [
     ['FLOAT ' + Math.round(plane.parts.float) + '%', fx.lines.float, partColour(plane.parts.float)],
-    ['ENGINE ' + Math.round(plane.parts.engine) + '%', fx.lines.engine, partColour(plane.parts.engine)],
-    ['GEAR ' + Math.round(plane.parts.gear) + '%', fx.lines.gear, partColour(plane.parts.gear)],
-    [feel.label + ' ×' + feel.mult.toFixed(1), 'smooth reward', '#8fd8ff'],
-    ['GUST +' + (phase.gust + story.gustBonus) + ' m/s', phase.id === 'landfall' ? 'THE WALL' : phase.id === 'rain' ? 'OUTER BAND' : 'OFFSHORE', '#dcebf5'],
-    ['BINGO ' + (bingoMargin >= 0 ? '+' : '') + bingoMargin + ' kg', 'margin over reserve', bingoMargin < 0 ? '#ff5147' : '#7dd87d'],
+    ['ENGINE ' + Math.round(plane.parts.engine) + '%', fx.lines.engine.replace('thrust down ', 'thrust −'), partColour(plane.parts.engine)],
+    ['GEAR ' + Math.round(plane.parts.gear) + '%', fx.lines.gear.replace('sink limit ', 'sink '), partColour(plane.parts.gear)],
+    ['GUST +' + (phase.gust + story.gustBonus), phase.id === 'landfall' ? 'THE WALL' : phase.id === 'rain' ? 'OUTER BAND' : 'OFFSHORE', '#dcebf5'],
+    ['BINGO ' + (bingoMargin >= 0 ? '+' : '') + bingoMargin, 'kg over reserve', bingoMargin < 0 ? '#ff5147' : '#7dd87d'],
   ];
-  var sx = 272, sw = w - sx - 18, sy = h - 70;
-  hudPanel(ctx, sx, sy, sw, 58);
+  var sx = 760, sw = w - sx - 18, sy = h - 214;
+  hudPanel(ctx, sx, sy, sw, 52);
   var cellW = sw / cells.length;
   cells.forEach(function (cell, i) {
-    var cx = sx + i * cellW + 14;
+    var cx = sx + i * cellW + 10;
     if (i) { ctx.strokeStyle = 'rgba(160,210,240,0.25)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(sx + i * cellW, sy + 9); ctx.lineTo(sx + i * cellW, sy + 49); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(sx + i * cellW, sy + 8); ctx.lineTo(sx + i * cellW, sy + 44); ctx.stroke(); }
     ctx.textAlign = 'left';
-    ctx.font = '900 20px system-ui, sans-serif'; ctx.fillStyle = cell[2];
-    ctx.fillText(cell[0], cx, sy + 19);
-    ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
-    ctx.fillText(cell[1], cx, sy + 42);
+    ctx.font = '900 14.5px system-ui, sans-serif'; ctx.fillStyle = cell[2];
+    ctx.fillText(cell[0], cx, sy + 17);
+    ctx.font = '700 11.5px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
+    ctx.fillText(cell[1], cx, sy + 38);
   });
   if (story.feelChain >= 4) {
     var score = Math.round(story.feelChain * 400 * feel.mult / 100) * 100;
@@ -223,35 +211,80 @@ function drawInstrumentStrip(ctx, w, h, plane, mission, story) {
     ctx.font = '900 20px system-ui, sans-serif';
     var sW = ctx.measureText(sTxt).width + 34;
     ctx.fillStyle = 'rgba(7,13,21,0.85)';
-    ctx.beginPath(); ctx.roundRect(18, sy - 118, sW, 38, 11); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(18, h - 238, sW, 38, 11); ctx.fill();
     ctx.strokeStyle = 'rgba(143,216,255,0.6)'; ctx.lineWidth = 2; ctx.stroke();
     ctx.textAlign = 'left'; ctx.fillStyle = '#8fd8ff';
-    ctx.fillText(sTxt, 35, sy - 98);
+    ctx.fillText(sTxt, 35, h - 218);
   }
-  drawRadioLine(ctx, w - 18, sy - 26, story);
+  drawRadioLine(ctx, 748, h - 180, story);
+  EL.drawInstrumentPanel(ctx, 12, h - 154, w - 24, 148, plane, profile);
 }
 
-// Cockpit variant: four part chips stacked under the minimap, feel by compass.
+// Cockpit variant: per-part damage chips in a row above the dash, radio
+// plate bottom-left, feel multiplier by the compass.
 function drawPartChips(ctx, w, h, plane, story) {
   var fx = EL.partEffects(plane.parts);
   var chips = [
-    ['FLOAT ' + Math.round(plane.parts.float) + '% · ' + fx.lines.float, partColour(plane.parts.float)],
-    ['ENGINE ' + Math.round(plane.parts.engine) + '% · ' + fx.lines.engine, partColour(plane.parts.engine)],
-    ['HULL ' + Math.round(plane.parts.hull) + '% · ' + fx.lines.hull, partColour(plane.parts.hull)],
-    ['GEAR ' + Math.round(plane.parts.gear) + '% · ' + fx.lines.gear, partColour(plane.parts.gear)],
+    ['FLOAT ' + Math.round(plane.parts.float) + '%', fx.lines.float, partColour(plane.parts.float)],
+    ['ENGINE ' + Math.round(plane.parts.engine) + '%', fx.lines.engine.replace('thrust down ', 'thrust −'), partColour(plane.parts.engine)],
+    ['HULL ' + Math.round(plane.parts.hull) + '%', fx.lines.hull, partColour(plane.parts.hull)],
+    ['GEAR ' + Math.round(plane.parts.gear) + '%', fx.lines.gear, partColour(plane.parts.gear)],
   ];
-  ctx.font = '800 16.5px system-ui, sans-serif';
+  var sx = 362, sw = 576, sy = h - 268;
+  hudPanel(ctx, sx, sy, sw, 46);
+  var cellW = sw / chips.length;
   chips.forEach(function (chip, i) {
-    var x = w - 312, y = 212 + i * 44;
-    hudPanel(ctx, x, y, 294, 36);
-    ctx.textAlign = 'left'; ctx.fillStyle = chip[1];
-    ctx.fillText(chip[0], x + 16, y + 19);
+    var cx = sx + i * cellW + 12;
+    if (i) { ctx.strokeStyle = 'rgba(160,210,240,0.25)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(sx + i * cellW, sy + 7); ctx.lineTo(sx + i * cellW, sy + 39); ctx.stroke(); }
+    ctx.textAlign = 'left';
+    ctx.font = '900 16px system-ui, sans-serif'; ctx.fillStyle = chip[2];
+    ctx.fillText(chip[0], cx, sy + 16);
+    ctx.font = '700 12.5px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
+    ctx.fillText(chip[1], cx, sy + 35);
   });
+  // Radio plate, two lines, bottom-left above the dash.
+  if (story.radio) {
+    hudPanel(ctx, 18, h - 280, 330, 58);
+    ctx.textAlign = 'left';
+    ctx.font = '900 13.5px system-ui, sans-serif'; ctx.fillStyle = '#ffb347';
+    ctx.fillText(story.radio.who, 34, h - 262);
+    ctx.font = '700 15.5px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    var words = ('“' + story.radio.text + '”').split(' '), line = '', lines = [];
+    words.forEach(function (word) {
+      if (ctx.measureText(line + ' ' + word).width > 296 && line) { lines.push(line); line = word; }
+      else line = line ? line + ' ' + word : word;
+    });
+    if (line) lines.push(line);
+    lines.slice(0, 2).forEach(function (ln, i) { ctx.fillText(ln, 34, h - 240 + i * 19); });
+  }
   var feel = EL.feelTier(story.feelChain);
   ctx.font = '900 21px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#8fd8ff';
-  ctx.fillText(feel.label + ' ×' + feel.mult.toFixed(1), w / 2, 170);
-  ctx.font = '700 14.5px system-ui, sans-serif'; ctx.fillStyle = '#cfe6f5';
-  ctx.fillText('STEADY ×1.0 → SMOOTH ×1.2 → ON RAILS ×1.5', w / 2, 192);
+  ctx.shadowColor = 'rgba(6,20,32,0.85)'; ctx.shadowBlur = 6;
+  ctx.fillText(feel.label + ' ×' + feel.mult.toFixed(1), w / 2, 168);
+  ctx.shadowBlur = 0;
+}
+
+// Big phase title centre-frame on final, champion staging: the approach
+// itself is the headline, distance/glideslope/xwind/sink read live below it.
+function drawFinalApproach(ctx, w, plane, mission, story) {
+  var target = EL.missionTarget(mission, plane);
+  var distNm = EL.dist2d(plane.x, plane.z, target.x, target.z) / 1852;
+  var xwind = Math.round((EL.frontPhase(story).gust + (story.gustBonus || 0)) * 1.94);
+  var sinkFpm = Math.round(plane.vspeed * 196.85);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(20,8,4,0.75)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.strokeStyle = 'rgba(24,10,4,0.85)'; ctx.lineJoin = 'round';
+  ctx.font = '900 54px system-ui, sans-serif'; ctx.fillStyle = '#ffb347'; ctx.lineWidth = 7;
+  ctx.strokeText('FINAL APPROACH', w / 2, 222); ctx.fillText('FINAL APPROACH', w / 2, 222);
+  ctx.font = '900 19px system-ui, sans-serif'; ctx.fillStyle = '#fff3d6'; ctx.lineWidth = 5;
+  var sub = 'HOME STRIP · ' + distNm.toFixed(2) + ' NM · ON GLIDESLOPE · XWIND ' + xwind + ' KT';
+  ctx.strokeText(sub, w / 2, 258); ctx.fillText(sub, w / 2, 258);
+  ctx.font = '900 17px system-ui, sans-serif';
+  ctx.fillStyle = sinkFpm < -420 ? '#ff9a8a' : '#ffd94d';
+  var sinkTxt = (sinkFpm < -420 ? 'DOWNDRAUGHT ' : 'SINK ') + sinkFpm + ' FPM';
+  ctx.strokeText(sinkTxt, w / 2, 284); ctx.fillText(sinkTxt, w / 2, 284);
+  ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
 }
 
 function drawRadioLine(ctx, rightX, y, story) {
@@ -265,19 +298,49 @@ function drawRadioLine(ctx, rightX, y, story) {
 }
 EL.drawRadioLine = drawRadioLine;
 
-// A priced decision: two big keys, what each costs, what each risks.
-function drawDecisionCard(ctx, w, h, decision) {
-  var cw = 640, ch = 196, x = w / 2 - cw / 2, y = h * 0.30;
+// A priced decision: two big keys, what each costs, what each risks. In
+// cockpit view it stacks on the right so the approach stays centre-frame;
+// in chase view it sits centre as before.
+function drawDecisionCard(ctx, w, h, decision, cockpit) {
+  if (cockpit) {
+    var cw = 310, ch = 238, x = w - cw - 18, y = 212;
+    ctx.fillStyle = 'rgba(10,16,26,0.90)';
+    ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 14); ctx.fill();
+    ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.font = '900 15px system-ui, sans-serif'; ctx.fillStyle = '#ffb347';
+    ctx.fillText('DECISION', x + 18, y + 22);
+    ctx.font = '900 27px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
+    ctx.fillText(decision.title.replace(' — FINAL APPROACH', ''), x + 18, y + 50);
+    ctx.font = 'italic 700 13px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
+    ctx.fillText('Tamsin: “' + decision.quote + '”', x + 18, y + 74);
+    decision.options.forEach(function (opt, i) {
+      var oy = y + 88 + i * 74, oh = 66;
+      ctx.fillStyle = i === 0 ? 'rgba(46,139,87,0.32)' : 'rgba(216,84,46,0.32)';
+      ctx.beginPath(); ctx.roundRect(x + 14, oy, cw - 28, oh, 10); ctx.fill();
+      ctx.strokeStyle = i === 0 ? '#2e8b57' : '#d8542e'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.font = '900 30px system-ui, sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText(opt.key, x + 28, oy + 34);
+      ctx.font = '900 20px system-ui, sans-serif';
+      ctx.fillText(opt.label, x + 62, oy + 20);
+      ctx.font = '900 16.5px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
+      ctx.fillText(opt.price, x + 62, oy + 42);
+      ctx.font = '700 13.5px system-ui, sans-serif'; ctx.fillStyle = '#dcebf5';
+      ctx.fillText(opt.detail, x + 62, oy + 59);
+    });
+    return;
+  }
+  var cw2 = 640, ch2 = 196, x2 = w / 2 - cw2 / 2, y2 = h * 0.30;
   ctx.fillStyle = 'rgba(10,16,26,0.88)';
-  ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 16); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x2, y2, cw2, ch2, 16); ctx.fill();
   ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3; ctx.stroke();
   ctx.textAlign = 'center';
   ctx.font = '900 30px system-ui, sans-serif'; ctx.fillStyle = '#ffd94d';
-  ctx.fillText(decision.title, w / 2, y + 34);
+  ctx.fillText(decision.title, w / 2, y2 + 34);
   ctx.font = 'italic 700 17px system-ui, sans-serif'; ctx.fillStyle = '#ffe9a8';
-  ctx.fillText('Tamsin, Ashen Tower: “' + decision.quote + '”', w / 2, y + 64);
+  ctx.fillText('Tamsin, Ashen Tower: “' + decision.quote + '”', w / 2, y2 + 64);
   decision.options.forEach(function (opt, i) {
-    var ox = x + 24 + i * (cw / 2 - 12), ow = cw / 2 - 36, oy = y + 84, oh = 92;
+    var ox = x2 + 24 + i * (cw2 / 2 - 12), ow = cw2 / 2 - 36, oy = y2 + 84, oh = 92;
     ctx.fillStyle = i === 0 ? 'rgba(46,139,87,0.30)' : 'rgba(216,84,46,0.30)';
     ctx.beginPath(); ctx.roundRect(ox, oy, ow, oh, 12); ctx.fill();
     ctx.strokeStyle = i === 0 ? '#2e8b57' : '#d8542e'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -387,6 +450,7 @@ function drawObjectiveMarker(ctx, cam, plane, mission, t, cockpit, story) {
     var xwind = story ? Math.round((EL.frontPhase(story).gust + (story.gustBonus || 0)) * 1.94) : 6;
     label += ' · ON GLIDESLOPE · XWIND ' + xwind + ' KT';
   } else if (mission.sortie.type === 'rings') label += ' · ≤130 KT';
+  if (cockpit) return; // diamond only: FINAL APPROACH title + chips carry the words
   var lw = ctx.measureText(label).width + 28;
   // Label hangs below the marker so it never covers the ring it names
   // (closer in cockpit view, where the dash owns the lower frame).
